@@ -16,6 +16,7 @@ import me.magnum.melonds.ui.emulator.input.FrontendInputHandler
 import me.magnum.melonds.ui.emulator.input.IInputListener
 import me.magnum.melonds.ui.emulator.input.SingleButtonInputHandler
 import me.magnum.melonds.ui.emulator.input.TouchscreenInputHandler
+import me.magnum.melonds.ui.emulator.input.view.FloatingStickView
 import me.magnum.melonds.ui.emulator.input.view.ToggleableImageView
 import me.magnum.melonds.ui.emulator.model.ConnectedControllersState
 import me.magnum.melonds.ui.emulator.model.RuntimeInputLayoutConfiguration
@@ -34,6 +35,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     private var isSoftInputVisible = true
     private var areScreensSwapped = false
     private var connectedControllersState: ConnectedControllersState = ConnectedControllersState.NoControllers
+    private var floatingStickView: FloatingStickView? = null
 
     fun setFrontendInputHandler(frontendInputHandler: FrontendInputHandler) {
         this.frontendInputHandler = frontendInputHandler
@@ -119,6 +121,29 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         }
 
         updateScreenInputs()
+        updateFloatingStick(currentRuntimeLayout)
+    }
+
+    private fun updateFloatingStick(runtimeLayout: RuntimeInputLayoutConfiguration) {
+        floatingStickView?.let { removeView(it) }
+        floatingStickView = null
+
+        val inputHandler = systemInputHandler ?: return
+        if (!runtimeLayout.floatingStick.isEnabled) return
+
+        val stickView = FloatingStickView(context, runtimeLayout.floatingStick, inputHandler, runtimeLayout.isHapticFeedbackEnabled).apply {
+            alpha = runtimeLayout.softInputOpacity / 100f
+        }
+        // Placed below everything else so that it only gets the touches that no other component handles
+        addView(stickView, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        floatingStickView = stickView
+        updateFloatingStickVisibility()
+    }
+
+    private fun updateFloatingStickVisibility() {
+        val isHiddenByController = connectedControllersState is ConnectedControllersState.ControllersConnected &&
+            currentRuntimeLayout?.softInputBehaviour != SoftInputBehaviour.ALWAYS_VISIBLE
+        floatingStickView?.isVisible = isSoftInputVisible && !isHiddenByController
     }
 
     private fun updateScreenInputs() {
@@ -134,6 +159,8 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     }
 
     private fun updateVisibility() {
+        updateFloatingStickVisibility()
+
         val currentConnectedControllersState = connectedControllersState
         var hiddenComponents = when(currentRuntimeLayout?.softInputBehaviour) {
             SoftInputBehaviour.ALWAYS_VISIBLE -> emptyList()

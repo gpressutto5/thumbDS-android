@@ -15,4 +15,7 @@ sealed class ToastEvent {
     data object CannotSwitchRetroAchievementsMode : ToastEvent()
     data object GbaModeNotSupported : ToastEvent()
     data object InternalError : ToastEvent()
+    data object AutoResumed : ToastEvent()
+    data object AutoResumeFailed : ToastEvent()
+    data object AutoResumeSkipped : ToastEvent()
 }

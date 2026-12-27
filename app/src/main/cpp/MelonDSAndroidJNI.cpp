@@ -360,6 +360,24 @@ Java_me_magnum_melonds_MelonEmulator_resetEmulation(JNIEnv* env, jobject thiz) {
     }
 }
 
+// Pausing only asks the emulator thread to stop. This waits until it has actually finished the current frame, at which point it's safe to access the emulator's state.
+JNIEXPORT jboolean JNICALL
+Java_me_magnum_melonds_MelonEmulator_waitUntilPaused(JNIEnv* env, jobject thiz)
+{
+    for (int i = 0; i < 2000; i++)
+    {
+        if (!started || stop)
+            return JNI_FALSE;
+
+        if (paused && isThreadReallyPaused)
+            return JNI_TRUE;
+
+        usleep(1000);
+    }
+
+    return JNI_FALSE;
+}
+
 JNIEXPORT jboolean JNICALL
 Java_me_magnum_melonds_MelonEmulator_saveStateInternal(JNIEnv* env, jobject thiz, jstring path)
 {

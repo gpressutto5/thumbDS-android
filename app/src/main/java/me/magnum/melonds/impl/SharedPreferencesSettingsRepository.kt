@@ -47,6 +47,7 @@ import me.magnum.melonds.domain.model.SortingOrder
 import me.magnum.melonds.domain.model.VideoFiltering
 import me.magnum.melonds.domain.model.VideoRenderer
 import me.magnum.melonds.domain.model.camera.DSiCameraSourceType
+import me.magnum.melonds.domain.model.input.FloatingStickConfiguration
 import me.magnum.melonds.domain.model.input.SoftInputBehaviour
 import me.magnum.melonds.domain.model.layout.LayoutConfiguration
 import me.magnum.melonds.domain.model.render.RenderStrategy
@@ -485,6 +486,20 @@ class SharedPreferencesSettingsRepository(
         return getOrCreatePreferenceSharedFlow("input_opacity") {
             preferences.getInt("input_opacity", 50)
         }
+    }
+
+    override fun getFloatingStickConfiguration(): Flow<FloatingStickConfiguration> {
+        return combine(
+            getOrCreatePreferenceSharedFlow("input_floating_stick") { preferences.getBoolean("input_floating_stick", true) },
+            getOrCreatePreferenceSharedFlow("input_tap_to_a") { preferences.getBoolean("input_tap_to_a", true) },
+            getOrCreatePreferenceSharedFlow("input_floating_stick_diagonals") { preferences.getBoolean("input_floating_stick_diagonals", false) },
+        ) { isStickEnabled, isTapToAEnabled, allowDiagonals ->
+            FloatingStickConfiguration(isStickEnabled, isTapToAEnabled, allowDiagonals)
+        }
+    }
+
+    override fun isAutoResumeEnabled(): Boolean {
+        return preferences.getBoolean("auto_resume", true)
     }
 
     override fun isRetroAchievementsRichPresenceEnabled(): Boolean {

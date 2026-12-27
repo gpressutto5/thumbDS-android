@@ -91,6 +91,13 @@ object MelonEmulator {
 
 	external fun pauseEmulation()
 
+	/**
+	 * Waits until the emulator is really paused after a call to [pauseEmulation].
+	 *
+	 * @return Whether the emulator is paused. If false, it's not safe to access the emulator's state
+	 */
+	external fun waitUntilPaused(): Boolean
+
 	external fun resumeEmulation()
 
     external fun resetEmulation()

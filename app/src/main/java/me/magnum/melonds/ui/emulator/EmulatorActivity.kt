@@ -482,6 +482,9 @@ class EmulatorActivity : AppCompatActivity() {
                         ToastEvent.CannotSwitchRetroAchievementsMode -> R.string.retro_achievements_relaunch_to_apply_settings to Toast.LENGTH_LONG
                         ToastEvent.GbaModeNotSupported -> R.string.emulator_stop_gba_mode_unsupported to Toast.LENGTH_SHORT
                         ToastEvent.InternalError -> R.string.emulator_stop_internal_error to Toast.LENGTH_LONG
+                        ToastEvent.AutoResumed -> R.string.auto_resumed to Toast.LENGTH_SHORT
+                        ToastEvent.AutoResumeFailed -> R.string.auto_resume_failed to Toast.LENGTH_LONG
+                        ToastEvent.AutoResumeSkipped -> R.string.auto_resume_skipped to Toast.LENGTH_LONG
                     }
 
                     Toast.makeText(this@EmulatorActivity, message, duration).show()
@@ -721,6 +724,7 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        viewModel.onHostResumed()
         choreographerFrameRenderer.startRendering()
         emulatorMotionManager.resume()
 
@@ -1018,7 +1022,7 @@ class EmulatorActivity : AppCompatActivity() {
         enableScreenTimeOut()
         choreographerFrameRenderer.stopRendering()
         emulatorMotionManager.pause()
-        viewModel.pauseEmulator(false)
+        viewModel.onHostPaused()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

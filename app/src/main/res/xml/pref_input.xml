@@ -26,6 +26,28 @@
         app:iconSpaceReserved="false" />
 
     <SwitchPreference
+            android:key="input_floating_stick"
+            android:title="@string/floating_stick"
+            android:summary="@string/floating_stick_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
+    <SwitchPreference
+            android:key="input_floating_stick_diagonals"
+            android:title="@string/floating_stick_diagonals"
+            android:summary="@string/floating_stick_diagonals_summary"
+            android:dependency="input_floating_stick"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false" />
+
+    <SwitchPreference
+            android:key="input_tap_to_a"
+            android:title="@string/tap_to_a"
+            android:summary="@string/tap_to_a_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
+    <SwitchPreference
             android:key="input_touch_haptic_feedback_enabled"
             android:title="@string/vibrate_on_touch"
             app:iconSpaceReserved="false"

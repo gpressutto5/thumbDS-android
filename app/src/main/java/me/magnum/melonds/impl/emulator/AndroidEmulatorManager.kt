@@ -167,6 +167,10 @@ class AndroidEmulatorManager(
         MelonEmulator.pauseEmulation()
     }
 
+    override suspend fun waitUntilPaused(): Boolean = withContext(Dispatchers.IO) {
+        MelonEmulator.waitUntilPaused()
+    }
+
     override suspend fun resumeEmulator() {
         MelonEmulator.resumeEmulation()
     }

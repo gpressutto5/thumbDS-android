@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">melonDS</string>
+    <string name="app_name">ThumbDS</string>
 
     <string name="ok">OK</string>
     <string name="yes">Yes</string>
@@ -657,4 +657,15 @@
     <string name="multiplayer_error_discovery_failed">Discovery failed</string>
     <string name="multiplayer_error_lan_init_failed">Failed to initialize LAN session</string>
     <string name="multiplayer_error_permission_denied">Required permissions not granted</string>
+    <string name="floating_stick">Floating stick</string>
+    <string name="floating_stick_summary">Drag anywhere outside the buttons and the touch screen to move</string>
+    <string name="floating_stick_diagonals">Diagonal movement</string>
+    <string name="floating_stick_diagonals_summary">Turn off for games that only move in four directions</string>
+    <string name="tap_to_a">Tap to press A</string>
+    <string name="tap_to_a_summary">Tap anywhere outside the buttons and the touch screen</string>
+    <string name="auto_resume">Continue where you left off</string>
+    <string name="auto_resume_summary">Saves when you leave the game and restores it the next time you open it</string>
+    <string name="auto_resumed">Continuing where you left off</string>
+    <string name="auto_resume_failed">Could not restore where you left off</string>
+    <string name="auto_resume_skipped">The game\'s save file is newer, so the game was started normally</string>
 </resources>

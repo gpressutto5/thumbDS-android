@@ -31,6 +31,13 @@ interface EmulatorManager {
 
     suspend fun pauseEmulator()
 
+    /**
+     * Waits until the emulator is really paused after a call to [pauseEmulator].
+     *
+     * @return Whether the emulator is paused. If false, it's not safe to save or load states
+     */
+    suspend fun waitUntilPaused(): Boolean
+
     suspend fun resumeEmulator()
 
     suspend fun resetEmulator()

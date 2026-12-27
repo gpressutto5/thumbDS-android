@@ -2,6 +2,7 @@ package me.magnum.melonds.ui.emulator
 
 import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -36,6 +38,8 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.common.romprocessors.RomFileProcessorFactory
@@ -69,7 +73,9 @@ import me.magnum.melonds.domain.repositories.RomsRepository
 import me.magnum.melonds.domain.repositories.SaveStatesRepository
 import me.magnum.melonds.domain.repositories.SettingsRepository
 import me.magnum.melonds.domain.services.EmulatorManager
+import me.magnum.melonds.impl.emulator.AutoSaveStateStore
 import me.magnum.melonds.impl.emulator.EmulatorSession
+import me.magnum.melonds.impl.emulator.SramProvider
 import me.magnum.melonds.impl.layout.UILayoutProvider
 import me.magnum.melonds.ui.emulator.component.RetroAchievementsSubmissionHandler
 import me.magnum.melonds.ui.emulator.firmware.FirmwarePauseMenuOption
@@ -88,6 +94,7 @@ import me.magnum.melonds.ui.emulator.rom.RomPauseMenuOption
 import me.magnum.melonds.utils.EventSharedFlow
 import me.magnum.rcheevosapi.exception.UserTokenExpiredException
 import me.magnum.rcheevosapi.model.RAUserAuth
+import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
@@ -113,11 +120,18 @@ class EmulatorViewModel @Inject constructor(
     private val emulatorManager: EmulatorManager,
     private val emulatorSession: EmulatorSession,
     private val retroAchievementsSubmissionHandler: RetroAchievementsSubmissionHandler,
+    private val autoSaveStateStore: AutoSaveStateStore,
+    private val sramProvider: SramProvider,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val sessionCoroutineScope = EmulatorSessionCoroutineScope()
     private var raSessionJob: Job? = null
+
+    // Pausing, resuming, stopping and accessing save states must never overlap, otherwise a state could be saved while the emulator is running or already gone
+    private val emulatorLock = Mutex()
+    private var isSessionStopped = true
+    private var isHostPaused = false
 
     private val _emulatorState = MutableStateFlow<EmulatorState>(EmulatorState.Uninitialized)
     val emulatorState = _emulatorState.asStateFlow()
@@ -176,10 +190,14 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun relaunchWithNewArgs(args: LaunchArgs) {
-        if (_emulatorState.value.isRunning()) {
-            stopEmulator()
+        viewModelScope.launch {
+            if (_emulatorState.value.isRunning()) {
+                _achievementsEvent.emit(RAEventUi.Reset)
+                stopSession(saveProgress = true)
+                screenshotFrameBufferProvider.clearBuffer()
+            }
+            launchEmulator(args)
         }
-        launchEmulator(args)
     }
 
     fun onRomLaunchValidated(rom: Rom) {
@@ -252,6 +270,8 @@ class EmulatorViewModel @Inject constructor(
         startRetroAchievementsSession(rom)
 
         val cheats = getRomInfo(rom)?.let { getRomEnabledCheats(it) } ?: emptyList()
+        // Must be checked before loading the ROM, because that creates the save file if it doesn't exist yet
+        val autoSaveState = findAutoSaveState(rom)
         val result = emulatorManager.loadRom(rom, cheats)
         when (result) {
             is RomLaunchResult.LaunchFailedRomNotFound,
@@ -264,6 +284,8 @@ class EmulatorViewModel @Inject constructor(
                 if (!result.isGbaLoadSuccessful) {
                     _toastEvent.tryEmit(ToastEvent.GbaLoadFailed)
                 }
+                isSessionStopped = false
+                autoSaveState?.let { resumeFromAutoSaveState(it) }
                 _emulatorState.value = EmulatorState.RunningRom(rom)
                 startTrackingFps()
                 startTrackingPlayTime(rom)
@@ -289,6 +311,7 @@ class EmulatorViewModel @Inject constructor(
                         _emulatorState.value = EmulatorState.FirmwareLoadError(result.reason)
                     }
                     FirmwareLaunchResult.LaunchSuccessful -> {
+                        isSessionStopped = false
                         _emulatorState.value = EmulatorState.RunningFirmware(consoleType)
                         startTrackingFps()
                     }
@@ -348,9 +371,70 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
+    fun onHostPaused() {
+        isHostPaused = true
+        sessionCoroutineScope.launch {
+            emulatorLock.withLock {
+                emulatorManager.pauseEmulator()
+                writeAutoSaveState()
+            }
+        }
+    }
+
+    fun onHostResumed() {
+        isHostPaused = false
+    }
+
+    private suspend fun findAutoSaveState(rom: Rom): File? {
+        if (!settingsRepository.isAutoResumeEnabled() || !emulatorSession.areSaveStateLoadsAllowed()) return null
+
+        return withContext(Dispatchers.IO) {
+            val state = autoSaveStateStore.getState(rom) ?: return@withContext null
+            if (AutoSaveStateStore.isSafeToResume(state.lastModified(), sramProvider.getSramLastModified(rom))) {
+                state
+            } else {
+                _toastEvent.tryEmit(ToastEvent.AutoResumeSkipped)
+                null
+            }
+        }
+    }
+
+    private suspend fun resumeFromAutoSaveState(state: File) = emulatorLock.withLock {
+        emulatorManager.pauseEmulator()
+        if (emulatorManager.waitUntilPaused() && emulatorManager.loadState(state.toUri())) {
+            autoSaveStateStore.markAsCurrent(state)
+            _toastEvent.tryEmit(ToastEvent.AutoResumed)
+        } else {
+            _toastEvent.tryEmit(ToastEvent.AutoResumeFailed)
+        }
+        if (!isHostPaused) {
+            emulatorManager.resumeEmulator()
+        }
+    }
+
+    /**
+     * Must be called with the emulator paused and while holding [emulatorLock].
+     */
+    private suspend fun writeAutoSaveState() {
+        val rom = (_emulatorState.value as? EmulatorState.RunningRom)?.rom ?: return
+        if (isSessionStopped || !settingsRepository.isAutoResumeEnabled() || !emulatorSession.areSaveStateLoadsAllowed()) return
+
+        // Once started, the state must be completely written even if the screen is closed in the meantime
+        val success = withContext(NonCancellable + Dispatchers.IO) {
+            runCatching {
+                emulatorManager.waitUntilPaused() && autoSaveStateStore.write(rom) { emulatorManager.saveState(it) }
+            }.getOrDefault(false)
+        }
+        if (!success) {
+            Log.w("EmulatorViewModel", "Failed to write auto save state")
+        }
+    }
+
     fun pauseEmulator(showPauseMenu: Boolean) {
         sessionCoroutineScope.launch {
-            emulatorManager.pauseEmulator()
+            emulatorLock.withLock {
+                emulatorManager.pauseEmulator()
+            }
             if (showPauseMenu) {
                 val pauseOptions = when (_emulatorState.value) {
                     is EmulatorState.RunningRom -> {
@@ -373,14 +457,18 @@ class EmulatorViewModel @Inject constructor(
 
     fun resumeEmulator() {
         sessionCoroutineScope.launch {
-            emulatorManager.resumeEmulator()
+            emulatorLock.withLock {
+                emulatorManager.resumeEmulator()
+            }
         }
     }
 
     fun resetEmulator() {
         if (_emulatorState.value.isRunning()) {
             sessionCoroutineScope.launch {
-                emulatorManager.resetEmulator()
+                emulatorLock.withLock {
+                    emulatorManager.resetEmulator()
+                }
                 _achievementsEvent.emit(RAEventUi.Reset)
             }
         }
@@ -395,17 +483,22 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
-    private fun stopEmulator() {
-        viewModelScope.launch {
-            _achievementsEvent.emit(RAEventUi.Reset)
+    private suspend fun stopSession(saveProgress: Boolean) = emulatorLock.withLock {
+        if (!isSessionStopped) {
+            if (saveProgress) {
+                emulatorManager.pauseEmulator()
+                writeAutoSaveState()
+            }
+            isSessionStopped = true
+            emulatorManager.stopEmulator()
         }
-        emulatorManager.stopEmulator()
-        screenshotFrameBufferProvider.clearBuffer()
     }
 
-    private fun stopEmulatorAndExit() {
-        emulatorManager.stopEmulator()
-        _uiEvent.tryEmit(EmulatorUiEvent.CloseEmulator)
+    private fun stopEmulatorAndExit(saveProgress: Boolean = true) {
+        viewModelScope.launch {
+            stopSession(saveProgress)
+            _uiEvent.tryEmit(EmulatorUiEvent.CloseEmulator)
+        }
     }
 
     private fun startTrackingPlayTime(rom: Rom) {
@@ -461,10 +554,7 @@ class EmulatorViewModel @Inject constructor(
                 when (option) {
                     FirmwarePauseMenuOption.SETTINGS -> _uiEvent.tryEmit(EmulatorUiEvent.OpenScreen.SettingsScreen)
                     FirmwarePauseMenuOption.RESET -> resetEmulator()
-                    FirmwarePauseMenuOption.EXIT -> {
-                        emulatorManager.stopEmulator()
-                        _uiEvent.tryEmit(EmulatorUiEvent.CloseEmulator)
-                    }
+                    FirmwarePauseMenuOption.EXIT -> stopEmulatorAndExit()
                 }
             }
         }
@@ -490,17 +580,21 @@ class EmulatorViewModel @Inject constructor(
 
     fun rewindToState(rewindSaveState: RewindSaveState) {
         sessionCoroutineScope.launch {
-            emulatorManager.loadRewindState(rewindSaveState)
+            emulatorLock.withLock {
+                emulatorManager.loadRewindState(rewindSaveState)
+            }
         }
     }
 
     fun saveStateToSlot(slot: SaveStateSlot) {
         sessionCoroutineScope.launch {
             (_emulatorState.value as? EmulatorState.RunningRom)?.let {
-                if (!saveRomState(it.rom, slot)) {
-                    _toastEvent.emit(ToastEvent.StateSaveFailed)
+                emulatorLock.withLock {
+                    if (!saveRomState(it.rom, slot)) {
+                        _toastEvent.emit(ToastEvent.StateSaveFailed)
+                    }
+                    emulatorManager.resumeEmulator()
                 }
-                emulatorManager.resumeEmulator()
             }
         }
     }
@@ -511,10 +605,12 @@ class EmulatorViewModel @Inject constructor(
         } else {
             sessionCoroutineScope.launch {
                 (_emulatorState.value as? EmulatorState.RunningRom)?.let {
-                    if (!loadRomState(it.rom, slot)) {
-                        _toastEvent.emit(ToastEvent.StateLoadFailed)
+                    emulatorLock.withLock {
+                        if (!loadRomState(it.rom, slot)) {
+                            _toastEvent.emit(ToastEvent.StateLoadFailed)
+                        }
+                        emulatorManager.resumeEmulator()
                     }
-                    emulatorManager.resumeEmulator()
                 }
             }
         }
@@ -525,12 +621,14 @@ class EmulatorViewModel @Inject constructor(
         when (currentState) {
             is EmulatorState.RunningRom -> {
                 sessionCoroutineScope.launch {
-                    emulatorManager.pauseEmulator()
-                    val quickSlot = saveStatesRepository.getRomQuickSaveStateSlot(currentState.rom)
-                    if (saveRomState(currentState.rom, quickSlot)) {
-                        _toastEvent.emit(ToastEvent.QuickSaveSuccessful)
+                    emulatorLock.withLock {
+                        emulatorManager.pauseEmulator()
+                        val quickSlot = saveStatesRepository.getRomQuickSaveStateSlot(currentState.rom)
+                        if (saveRomState(currentState.rom, quickSlot)) {
+                            _toastEvent.emit(ToastEvent.QuickSaveSuccessful)
+                        }
+                        emulatorManager.resumeEmulator()
                     }
-                    emulatorManager.resumeEmulator()
                 }
             }
             is EmulatorState.RunningFirmware -> {
@@ -548,12 +646,14 @@ class EmulatorViewModel @Inject constructor(
             is EmulatorState.RunningRom -> {
                 if (emulatorSession.areSaveStateLoadsAllowed()) {
                     sessionCoroutineScope.launch {
-                        emulatorManager.pauseEmulator()
-                        val quickSlot = saveStatesRepository.getRomQuickSaveStateSlot(currentState.rom)
-                        if (loadRomState(currentState.rom, quickSlot)) {
-                            _toastEvent.emit(ToastEvent.QuickLoadSuccessful)
+                        emulatorLock.withLock {
+                            emulatorManager.pauseEmulator()
+                            val quickSlot = saveStatesRepository.getRomQuickSaveStateSlot(currentState.rom)
+                            if (loadRomState(currentState.rom, quickSlot)) {
+                                _toastEvent.emit(ToastEvent.QuickLoadSuccessful)
+                            }
+                            emulatorManager.resumeEmulator()
                         }
-                        emulatorManager.resumeEmulator()
                     }
                 } else {
                     _toastEvent.tryEmit(ToastEvent.CannotUseSaveStatesWhenRAHardcoreIsEnabled)
@@ -637,6 +737,8 @@ class EmulatorViewModel @Inject constructor(
                         layout = layout,
                     )
                 }
+            }.combine(settingsRepository.getFloatingStickConfiguration()) { runtimeLayout, floatingStick ->
+                runtimeLayout?.copy(floatingStick = floatingStick)
             }.collect(_runtimeLayout)
         }
     }
@@ -664,7 +766,8 @@ class EmulatorViewModel @Inject constructor(
                             EmulatorEvent.Stop.Reason.BadExceptionRegion -> _toastEvent.tryEmit(ToastEvent.InternalError)
                             EmulatorEvent.Stop.Reason.PowerOff -> { /* no-op */ }
                         }
-                        stopEmulatorAndExit()
+                        // The emulator stopped by itself. Its current state is not one that can be continued from
+                        stopEmulatorAndExit(saveProgress = false)
                     }
                 }
             }

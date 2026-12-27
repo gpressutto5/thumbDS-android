@@ -1,6 +1,7 @@
 package me.magnum.melonds.impl.emulator
 
 import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
 import me.magnum.melonds.common.uridelegates.UriHandler
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.domain.repositories.SettingsRepository
@@ -12,13 +13,8 @@ class SramProvider(
 
     @Throws(SramLoadException::class)
     fun getSramForRom(rom: Rom): Uri {
-        val rootDirUri = settingsRepository.getSaveFileDirectory(rom)
-
-        val rootDocument = uriHandler.getUriTreeDocument(rootDirUri) ?: throw SramLoadException("Cannot create root document: $rootDirUri")
-        val romDocument = uriHandler.getUriDocument(rom.uri)
-
-        val romFileName = romDocument?.name ?: throw SramLoadException("Cannot determine SRAM file name: ${romDocument?.uri}")
-        val sramFileName = romFileName.replaceAfterLast('.', "sav", "$romFileName.sav")
+        val rootDocument = getRootDocument(rom)
+        val sramFileName = getSramFileName(rom)
 
         val sramDocument = rootDocument.findFile(sramFileName)
         return if (sramDocument != null) {
@@ -33,5 +29,27 @@ class SramProvider(
                 newSramUri
             }
         }
+    }
+
+    /**
+     * Returns when the ROM's save file was last modified or null if there is no save file yet. Unlike [getSramForRom], this never creates the file.
+     */
+    fun getSramLastModified(rom: Rom): Long? {
+        return try {
+            getRootDocument(rom).findFile(getSramFileName(rom))?.lastModified()
+        } catch (_: SramLoadException) {
+            null
+        }
+    }
+
+    private fun getRootDocument(rom: Rom): DocumentFile {
+        val rootDirUri = settingsRepository.getSaveFileDirectory(rom)
+        return uriHandler.getUriTreeDocument(rootDirUri) ?: throw SramLoadException("Cannot create root document: $rootDirUri")
+    }
+
+    private fun getSramFileName(rom: Rom): String {
+        val romDocument = uriHandler.getUriDocument(rom.uri)
+        val romFileName = romDocument?.name ?: throw SramLoadException("Cannot determine SRAM file name: ${romDocument?.uri}")
+        return romFileName.replaceAfterLast('.', "sav", "$romFileName.sav")
     }
 }
