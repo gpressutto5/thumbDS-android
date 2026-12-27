@@ -103,14 +103,14 @@ fun LayoutsScreen(
     val resources = LocalResources.current
 
     var exportedLayoutId by rememberSaveable { mutableStateOf<String?>(null) }
-    val exportLayoutLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val exportLayoutLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val layoutId = exportedLayoutId
         if (uri != null && layoutId != null) {
             viewModel.exportLayout(UUID.fromString(layoutId), uri)
         }
         exportedLayoutId = null
     }
-    // Not all file providers know the JSON type, so allow any file to be selected
+    // File providers may not report the right type, so allow any file to be selected
     val importLayoutLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importLayouts)
     }
@@ -170,7 +170,7 @@ fun LayoutsScreen(
 
 private fun shareLayoutFile(context: Context, file: Uri) {
     val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "application/json"
+        type = "application/zip"
         putExtra(Intent.EXTRA_STREAM, file)
         clipData = ClipData.newRawUri(null, file)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

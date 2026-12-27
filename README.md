@@ -19,12 +19,12 @@ A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one
 *  **Faster shortcuts:** games opened from a shortcut no longer wait for all your ROM folders to be scanned.
 
 ### Layouts
-*  **Share layouts:** send a layout to someone else or save it to a file, from the layout's menu.
-*  **Import layouts:** add layouts from a file. Also reads the `layouts.json` file used internally by melonDS.
+*  **Share layouts:** send a layout, including its background images, to someone else or save it to a file. Available in the layout's menu.
+*  **Import layouts:** add layouts from one of those files.
 *  **Layouts adapt to other phones:** a layout made for one screen is resized to fit phones with a different resolution or proportions, instead of being replaced by the default one.
 
 ### Fixes
-*  Custom layouts could be lost after an update in devices with a folding screen.
+*  Layout backgrounds, and all custom layouts in devices with a folding screen, could be lost after an update.
 *  After switching to another game, the first one could be opened instead if Android had closed the app in the background.
 
 The floating stick, tap to press A and continuing where you left off can be turned off in the settings. Everything else works like melonDS Android, and both apps can be installed at the same time.

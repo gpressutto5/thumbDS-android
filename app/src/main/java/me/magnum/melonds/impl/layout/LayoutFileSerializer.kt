@@ -11,11 +11,19 @@ import me.magnum.melonds.domain.model.layout.LayoutConfiguration
 import me.magnum.melonds.domain.model.layout.ScreenLayout
 import me.magnum.melonds.domain.model.layout.UILayout
 import me.magnum.melonds.impl.dtos.layout.LayoutConfigurationDto
+import java.util.UUID
 
 /**
- * Reads and writes the files used to share layouts. Besides its own files, it also reads the internal layouts file of melonDS and its forks.
+ * Reads and writes the JSON of the files used to share layouts. Besides its own, it also reads the internal layouts file of melonDS and its forks.
  */
 class LayoutFileSerializer(private val gson: Gson) {
+
+    /**
+     * @param file The name of the image in the shared file
+     */
+    data class SharedBackground(val id: UUID, val name: String, val file: String)
+
+    data class LayoutFile(val layouts: List<LayoutConfiguration>, val backgrounds: List<SharedBackground>)
 
     companion object {
         private const val FORMAT = "thumbds-layout"
@@ -24,26 +32,54 @@ class LayoutFileSerializer(private val gson: Gson) {
         private const val MAX_NAME_LENGTH = 100
     }
 
-    fun serialize(layouts: List<LayoutConfiguration>): String {
+    fun serialize(layouts: List<LayoutConfiguration>, backgrounds: List<SharedBackground>): String {
         val root = JsonObject().apply {
             addProperty("format", FORMAT)
             addProperty("version", VERSION)
             add("layouts", JsonArray().apply {
-                layouts.forEach { add(gson.toJsonTree(LayoutConfigurationDto.fromModel(it.toPortableLayout()))) }
+                layouts.forEach { add(gson.toJsonTree(LayoutConfigurationDto.fromModel(it.copy(id = null)))) }
+            })
+            add("backgrounds", JsonArray().apply {
+                backgrounds.forEach { background ->
+                    add(JsonObject().apply {
+                        addProperty("id", background.id.toString())
+                        addProperty("name", background.name)
+                        addProperty("file", background.file)
+                    })
+                }
             })
         }
         return gson.toJson(root)
     }
 
+    fun getBackgroundIds(layout: LayoutConfiguration): Set<UUID> {
+        return layout.layoutVariants.values.flatMap {
+            listOfNotNull(it.mainScreenLayout.backgroundId, it.secondaryScreenLayout.backgroundId)
+        }.toSet()
+    }
+
+    /**
+     * Replaces the layout's backgrounds with the ones in [newIds]. Backgrounds that aren't there are removed.
+     */
+    fun replaceBackgrounds(layout: LayoutConfiguration, newIds: Map<UUID, UUID>): LayoutConfiguration {
+        fun ScreenLayout.replaceBackground() = copy(backgroundId = backgroundId?.let { newIds[it] })
+
+        return layout.copy(
+            layoutVariants = layout.layoutVariants.mapValues { (_, uiLayout) ->
+                UILayout(uiLayout.mainScreenLayout.replaceBackground(), uiLayout.secondaryScreenLayout.replaceBackground())
+            },
+        )
+    }
+
     /**
      * Returns the layouts in the given file, without an ID so that they are always added as new ones. Anything that can't be read is ignored. If nothing can be read, the
-     * returned list is empty.
+     * returned list is empty. The background IDs are the ones in the file and must be replaced before saving the layouts.
      */
-    fun deserialize(content: String): List<LayoutConfiguration> {
+    fun deserialize(content: String): LayoutFile {
         val root = try {
             JsonParser.parseString(content)
         } catch (_: JsonParseException) {
-            return emptyList()
+            return LayoutFile(emptyList(), emptyList())
         }
 
         val layouts: List<JsonElement> = when {
@@ -55,9 +91,24 @@ class LayoutFileSerializer(private val gson: Gson) {
             else -> emptyList()
         }
 
-        return layouts.take(MAX_LAYOUTS).mapNotNull { layout ->
-            runCatching { parseLayout(layout.asJsonObject) }.getOrNull()
-        }
+        val backgrounds = root.takeIf { it.isJsonObject }?.asJsonObject?.get("backgrounds")?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty()
+
+        return LayoutFile(
+            layouts = layouts.take(MAX_LAYOUTS).mapNotNull { layout ->
+                runCatching { parseLayout(layout.asJsonObject) }.getOrNull()
+            },
+            backgrounds = backgrounds.mapNotNull { background ->
+                runCatching { parseBackground(background.asJsonObject) }.getOrNull()
+            },
+        )
+    }
+
+    private fun parseBackground(background: JsonObject): SharedBackground {
+        return SharedBackground(
+            id = UUID.fromString(background.get("id").asString),
+            name = background.get("name").asString.trim().take(MAX_NAME_LENGTH),
+            file = background.get("file").asString,
+        )
     }
 
     private fun parseLayout(layout: JsonObject): LayoutConfiguration? {
@@ -71,11 +122,12 @@ class LayoutFileSerializer(private val gson: Gson) {
             removeUnknownComponents(uiLayout.getAsJsonObject("secondaryScreenLayoutDto"))
         }
 
-        val parsedLayout = gson.fromJson(layout, LayoutConfigurationDto::class.java).toModel().toPortableLayout()
+        val parsedLayout = gson.fromJson(layout, LayoutConfigurationDto::class.java).toModel()
         val validVariants = parsedLayout.layoutVariants.filterKeys { it.uiSize.x > 0 && it.uiSize.y > 0 }
         if (validVariants.isEmpty()) return null
 
         return parsedLayout.copy(
+            id = null,
             name = parsedLayout.name?.trim()?.take(MAX_NAME_LENGTH),
             opacity = parsedLayout.opacity.coerceIn(0, 100),
             layoutVariants = validVariants,
@@ -95,18 +147,4 @@ class LayoutFileSerializer(private val gson: Gson) {
         }
         screenLayout.add("components", JsonArray().apply { validComponents.forEach { add(it) } })
     }
-
-    /**
-     * Removes everything that only makes sense in the device where the layout was created.
-     */
-    private fun LayoutConfiguration.toPortableLayout(): LayoutConfiguration {
-        return copy(
-            id = null,
-            layoutVariants = layoutVariants.mapValues { (_, layout) ->
-                UILayout(layout.mainScreenLayout.withoutBackground(), layout.secondaryScreenLayout.withoutBackground())
-            },
-        )
-    }
-
-    private fun ScreenLayout.withoutBackground() = copy(backgroundId = null)
 }

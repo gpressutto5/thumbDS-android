@@ -44,6 +44,7 @@ class InternalBackgroundsRepository(private val context: Context, private val gs
     }
 
     override suspend fun addBackground(background: Background) {
+        ensureBackgroundsAreLoaded()
         if (background.id == null) {
             val newBackground = background.copy(
                     id = UUID.randomUUID()
