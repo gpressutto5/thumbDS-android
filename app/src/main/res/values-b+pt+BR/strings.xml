@@ -398,4 +398,19 @@
     <string name="auto_resumed">Continuando de onde você parou</string>
     <string name="auto_resume_failed">Não foi possível restaurar de onde você parou</string>
     <string name="auto_resume_skipped">O save do jogo é mais recente, então o jogo foi iniciado normalmente</string>
+    <string name="duplicate">Duplicar</string>
+    <string name="duplicated_layout_name">%1$s (cópia)</string>
+    <string name="share">Compartilhar</string>
+    <string name="share_layout">Compartilhar layout</string>
+    <string name="save_to_file">Salvar em arquivo</string>
+    <string name="import_layout">Importar layout</string>
+    <string name="layout_exported">Layout salvo</string>
+    <string name="layout_export_failed">Não foi possível exportar o layout</string>
+    <string name="layout_import_failed">Nenhum layout encontrado neste arquivo</string>
+    <string name="add_to_home_screen">Adicionar à tela inicial</string>
+    <string name="shortcuts_not_supported">O app da sua tela inicial não aceita atalhos</string>
+    <plurals name="layouts_imported">
+        <item quantity="one">%1$d layout importado</item>
+        <item quantity="other">%1$d layouts importados</item>
+    </plurals>
 </resources>

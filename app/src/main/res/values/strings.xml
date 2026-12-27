@@ -668,4 +668,19 @@
     <string name="auto_resumed">Continuing where you left off</string>
     <string name="auto_resume_failed">Could not restore where you left off</string>
     <string name="auto_resume_skipped">The game\'s save file is newer, so the game was started normally</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="duplicated_layout_name">%1$s (copy)</string>
+    <string name="share">Share</string>
+    <string name="share_layout">Share layout</string>
+    <string name="save_to_file">Save to file</string>
+    <string name="import_layout">Import layout</string>
+    <string name="layout_exported">Layout saved</string>
+    <string name="layout_export_failed">Could not export the layout</string>
+    <string name="layout_import_failed">No layouts found in this file</string>
+    <string name="add_to_home_screen">Add to home screen</string>
+    <string name="shortcuts_not_supported">Your home screen app doesn\'t support shortcuts</string>
+    <plurals name="layouts_imported">
+        <item quantity="one">%1$d layout imported</item>
+        <item quantity="other">%1$d layouts imported</item>
+    </plurals>
 </resources>

@@ -25,6 +25,17 @@ sealed class LaunchArgs {
         }
     }
 
+    /**
+     * Replaces the arguments that the screen was opened with. Otherwise, if Android closed the app in the background, it would come back with the first game that was opened.
+     */
+    fun saveTo(savedStateHandle: SavedStateHandle) {
+        savedStateHandle[EmulatorActivity.KEY_ROM] = (this as? RomObject)?.let { RomParcelable(it.rom) }
+        savedStateHandle[EmulatorActivity.KEY_URI] = (this as? RomUri)?.uri?.toString()
+        savedStateHandle[EmulatorActivity.KEY_PATH] = (this as? RomPath)?.path
+        savedStateHandle[EmulatorActivity.KEY_BOOT_FIRMWARE_ONLY] = this is Firmware
+        savedStateHandle[EmulatorActivity.KEY_BOOT_FIRMWARE_CONSOLE] = (this as? Firmware)?.consoleType?.ordinal
+    }
+
     companion object {
         fun fromSavedStateHandle(savedStateHandle: SavedStateHandle): LaunchArgs? {
             return if (savedStateHandle.get<Boolean>(EmulatorActivity.KEY_BOOT_FIRMWARE_ONLY) == true) {

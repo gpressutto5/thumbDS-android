@@ -135,8 +135,9 @@ class InternalLayoutsRepository(private val context: Context, private val gson: 
         }
 
         return try {
-            val layouts = gson.fromJson<List<LayoutConfigurationDto>>(FileReader(dataFile), layoutListType)?.map {
-                it.toModel()
+            val layouts = gson.fromJson<List<LayoutConfigurationDto>>(FileReader(dataFile), layoutListType)?.mapNotNull {
+                // A layout that can't be read must not prevent the others from being loaded
+                runCatching { it.toModel() }.getOrNull()
             }
             layouts ?: emptyList()
         } catch (_: Exception) {

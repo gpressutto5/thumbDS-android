@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import me.magnum.melonds.common.romprocessors.RomFileProcessorFactory
 import me.magnum.melonds.domain.model.RomScanningStatus
 import me.magnum.melonds.domain.model.rom.Rom
@@ -247,6 +248,8 @@ class FileSystemRomsRepository(
         onRomsChanged()
         scanForNewRoms().collect {
             addRom(it)
+            // Let whoever is waiting for the cached ROMs run, so that opening a ROM from a shortcut doesn't have to wait for the whole scan
+            yield()
         }
 
         scanningStatus.value = RomScanningStatus.NOT_SCANNING

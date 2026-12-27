@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.ContentAlpha
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentAlpha
@@ -37,11 +39,15 @@ import androidx.compose.material.Text
 import androidx.compose.material.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -73,6 +79,7 @@ fun RomHeaderUi(
     pagerState: PagerState,
     initialFocusRequester: FocusRequester,
     onLaunchRom: () -> Unit,
+    onAddToHomeScreen: () -> Unit,
     onNavigateBack: () -> Unit,
     onTabClicked: (RomDetailsTab) -> Unit,
 ) {
@@ -92,6 +99,7 @@ fun RomHeaderUi(
                         rom = rom,
                         initialFocusRequester = initialFocusRequester,
                         onLaunchRom = onLaunchRom,
+                        onAddToHomeScreen = onAddToHomeScreen,
                         onNavigateBack = onNavigateBack,
                     )
                 } else {
@@ -99,6 +107,7 @@ fun RomHeaderUi(
                         rom = rom,
                         initialFocusRequester = initialFocusRequester,
                         onLaunchRom = onLaunchRom,
+                        onAddToHomeScreen = onAddToHomeScreen,
                         onNavigateBack = onNavigateBack,
                     )
                 }
@@ -146,6 +155,7 @@ private fun PortraitTopBar(
     rom: Rom,
     initialFocusRequester: FocusRequester,
     onLaunchRom: () -> Unit,
+    onAddToHomeScreen: () -> Unit,
     onNavigateBack: () -> Unit,
 ) {
     TopAppBar(
@@ -175,6 +185,7 @@ private fun PortraitTopBar(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
             }
         },
+        actions = { OptionsMenu(onAddToHomeScreen = onAddToHomeScreen) },
     )
 
     Row(
@@ -196,6 +207,7 @@ private fun ColumnScope.LandscapeTopBar(
     rom: Rom,
     initialFocusRequester: FocusRequester,
     onLaunchRom: () -> Unit,
+    onAddToHomeScreen: () -> Unit,
     onNavigateBack: () -> Unit,
 ) {
     TopAppBar(
@@ -232,7 +244,33 @@ private fun ColumnScope.LandscapeTopBar(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
             }
         },
+        actions = { OptionsMenu(onAddToHomeScreen = onAddToHomeScreen) },
     )
+}
+
+@Composable
+private fun OptionsMenu(onAddToHomeScreen: () -> Unit) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    Box {
+        IconButton(onClick = { showMenu = true }) {
+            Icon(Icons.Default.MoreVert, stringResource(R.string.options))
+        }
+
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false },
+        ) {
+            DropdownMenuItem(
+                onClick = {
+                    showMenu = false
+                    onAddToHomeScreen()
+                },
+            ) {
+                Text(stringResource(R.string.add_to_home_screen))
+            }
+        }
+    }
 }
 
 @Composable
@@ -297,6 +335,7 @@ private fun PreviewRomHeaderUi() {
             pagerState = pagerState,
             initialFocusRequester = remember { FocusRequester() },
             onLaunchRom = { },
+            onAddToHomeScreen = { },
             onNavigateBack = { }
         ) {
             coroutineScope.launch {

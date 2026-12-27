@@ -7,12 +7,27 @@ A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one
 > [!NOTE]
 > ThumbDS is in early development. Keep a backup of your save files.
 
-## What's different
+## What ThumbDS adds to melonDS
+
+### Playing with one hand
 *  **Floating stick:** drag anywhere outside the buttons and the touch screen, and a stick appears under your thumb. Four directions by default, with optional diagonals.
 *  **Tap to press A:** tap any of those same areas, including the non-touch screen.
-*  **Continue where you left off:** the game is saved when you leave the app and restored the next time you open it. This doesn't use your save state slots, and it never replaces a newer save file.
 
-Each one can be turned off in the settings. Everything else works like melonDS Android, and both apps can be installed at the same time.
+### Quick sessions
+*  **Continue where you left off:** the game is saved when you leave the app and restored the next time you open it. This doesn't use your save state slots, and it never replaces a newer save file.
+*  **Add to home screen:** create a shortcut that opens a game directly, from the menu in the game's page.
+*  **Faster shortcuts:** games opened from a shortcut no longer wait for all your ROM folders to be scanned.
+
+### Layouts
+*  **Share layouts:** send a layout to someone else or save it to a file, from the layout's menu.
+*  **Import layouts:** add layouts from a file. Also reads the `layouts.json` file used internally by melonDS.
+*  **Layouts adapt to other phones:** a layout made for one screen is resized to fit phones with a different resolution or proportions, instead of being replaced by the default one.
+
+### Fixes
+*  Custom layouts could be lost after an update in devices with a folding screen.
+*  After switching to another game, the first one could be opened instead if Android had closed the app in the background.
+
+The floating stick, tap to press A and continuing where you left off can be turned off in the settings. Everything else works like melonDS Android, and both apps can be installed at the same time.
 
 ## Games and BIOS
 ThumbDS doesn't include any games or BIOS files, and requests for them will be closed. Use your own.
@@ -26,10 +41,10 @@ You will need JDK 21 and the Android SDK, NDK and CMake.
 2.  Build it with `./gradlew :app:assemblePlayStoreProdDebug`
 3.  The APK will be in `app/build/outputs/apk/playStoreProd/debug`
 
-Every push to `master` also builds an APK, available in the [Actions](https://github.com/gpressutto5/thumbDS-android/actions) tab. To sign those builds with a permanent key, which is required to install updates over a previous version, add these repository secrets:
+Every push also builds an APK, available in the [Actions](https://github.com/gpressutto5/thumbDS-android/actions) tab.
 
-*  `THUMBDS_KEYSTORE`: the keystore file, encoded in Base64. The key alias must be `thumbds`
-*  `THUMBDS_KEYSTORE_PASSWORD`: the password of both the keystore and the key
+### Signing
+Android only installs an update if it's signed with the same key as the installed version. Run [`scripts/setup-signing.sh`](scripts/setup-signing.sh) once to create a permanent key and store it in the repository's secrets (`THUMBDS_KEYSTORE` and `THUMBDS_KEYSTORE_PASSWORD`). Without them, each build is signed with a temporary key.
 
 ## Credits and license
 ThumbDS is a modified version of [melonDS Android](https://github.com/rafaelvcaetano/melonDS-android) by Rafael Caetano, which is based on [melonDS](https://github.com/melonDS-emu/melonDS) by Arisotura and contributors. The modifications started in December 2026. ThumbDS is not affiliated with or endorsed by either project, so please don't report ThumbDS issues to them.

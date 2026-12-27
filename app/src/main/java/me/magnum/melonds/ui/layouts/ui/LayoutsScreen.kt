@@ -1,6 +1,9 @@
 package me.magnum.melonds.ui.layouts.ui
 
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -37,6 +40,7 @@ import androidx.compose.material.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
@@ -45,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,13 +74,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import me.magnum.melonds.R
 import me.magnum.melonds.domain.model.layout.LayoutConfiguration
+import me.magnum.melonds.impl.layout.LayoutSharingManager
 import me.magnum.melonds.ui.common.MelonPreviewSet
 import me.magnum.melonds.ui.common.component.dialog.TextInputDialog
 import me.magnum.melonds.ui.common.component.dialog.TextInputDialogState
 import me.magnum.melonds.ui.common.component.dialog.rememberTextInputDialogState
 import me.magnum.melonds.ui.layouteditor.LayoutEditorActivity
+import me.magnum.melonds.ui.layouts.model.LayoutsEvent
 import me.magnum.melonds.ui.layouts.viewmodel.BaseLayoutsViewModel
 import me.magnum.melonds.ui.theme.MelonTheme
 import java.util.UUID
@@ -91,8 +99,38 @@ fun LayoutsScreen(
     val selectedLayout by viewModel.selectedLayoutId.collectAsStateWithLifecycle()
     val layoutEditorLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     val showCopyLayoutDialogState = rememberTextInputDialogState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+
+    var exportedLayoutId by rememberSaveable { mutableStateOf<String?>(null) }
+    val exportLayoutLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val layoutId = exportedLayoutId
+        if (uri != null && layoutId != null) {
+            viewModel.exportLayout(UUID.fromString(layoutId), uri)
+        }
+        exportedLayoutId = null
+    }
+    // Not all file providers know the JSON type, so allow any file to be selected
+    val importLayoutLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::importLayouts)
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is LayoutsEvent.ShareLayout -> shareLayoutFile(context, event.file)
+                LayoutsEvent.LayoutExported -> launch { snackbarHostState.showSnackbar(resources.getString(R.string.layout_exported)) }
+                LayoutsEvent.LayoutExportFailed -> launch { snackbarHostState.showSnackbar(resources.getString(R.string.layout_export_failed)) }
+                is LayoutsEvent.LayoutsImported -> launch {
+                    snackbarHostState.showSnackbar(resources.getQuantityString(R.plurals.layouts_imported, event.count, event.count))
+                }
+                LayoutsEvent.LayoutImportFailed -> launch { snackbarHostState.showSnackbar(resources.getString(R.string.layout_import_failed)) }
+            }
+        }
+    }
 
     LayoutsScreenContent(
+        snackbarHostState = snackbarHostState,
         layouts = layouts ?: emptyList(),
         selectedLayoutId = selectedLayout.layoutId,
         onLayoutSelected = viewModel::setSelectedLayoutId,
@@ -107,12 +145,18 @@ fun LayoutsScreen(
         },
         onCopyLayout = { layout ->
             showCopyLayoutDialogState.show(
-                initialText = layout.name.orEmpty(),
+                initialText = resources.getString(R.string.duplicated_layout_name, layout.name.orEmpty()),
                 onConfirm = { viewModel.copyLayout(layout, it) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 highlightInitialText = true,
             )
         },
+        onShareLayout = viewModel::shareLayout,
+        onExportLayout = { layout ->
+            exportedLayoutId = layout.id?.toString()
+            exportLayoutLauncher.launch(LayoutSharingManager.getFileName(layout))
+        },
+        onImportLayout = { importLayoutLauncher.launch(arrayOf("*/*")) },
         onDeleteLayout = viewModel::deleteLayout,
         onUndoDelete = viewModel::addLayout,
         onBackClick = onNavigateBack,
@@ -124,19 +168,32 @@ fun LayoutsScreen(
     )
 }
 
+private fun shareLayoutFile(context: Context, file: Uri) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/json"
+        putExtra(Intent.EXTRA_STREAM, file)
+        clipData = ClipData.newRawUri(null, file)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_layout)))
+}
+
 @Composable
 private fun LayoutsScreenContent(
+    snackbarHostState: SnackbarHostState,
     layouts: List<LayoutConfiguration>,
     selectedLayoutId: UUID?,
     onLayoutSelected: (UUID?) -> Unit,
     onCreateLayout: () -> Unit,
     onEditLayout: (UUID) -> Unit,
     onCopyLayout: (LayoutConfiguration) -> Unit,
+    onShareLayout: (LayoutConfiguration) -> Unit,
+    onExportLayout: (LayoutConfiguration) -> Unit,
+    onImportLayout: () -> Unit,
     onDeleteLayout: (LayoutConfiguration) -> Unit,
     onUndoDelete: (LayoutConfiguration) -> Unit,
     onBackClick: () -> Unit,
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
     val scaffoldState = rememberScaffoldState(snackbarHostState = snackbarHostState)
     val initialFocusRequester = remember { FocusRequester() }
     val deleteLayoutEvent = remember {
@@ -166,6 +223,12 @@ private fun LayoutsScreenContent(
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                     actions = {
                         CompositionLocalProvider(LocalContentAlpha provides ContentAlpha.high) {
+                            IconButton(onClick = onImportLayout) {
+                                Icon(
+                                    painter = rememberVectorPainter(Icons.Default.FileOpen),
+                                    contentDescription = stringResource(R.string.import_layout),
+                                )
+                            }
                             IconButton(onClick = onCreateLayout) {
                                 Icon(
                                     painter = rememberVectorPainter(Icons.Default.Add),
@@ -196,6 +259,8 @@ private fun LayoutsScreenContent(
                     onLayoutSelected = { onLayoutSelected(layout.id) },
                     onEditLayout = { layout.id?.let(onEditLayout) },
                     onCopyLayout = { onCopyLayout(layout) },
+                    onShareLayout = { onShareLayout(layout) },
+                    onExportLayout = { onExportLayout(layout) },
                     onDeleteLayout = {
                         deleteLayoutEvent.tryEmit(layout)
                         onDeleteLayout(layout)
@@ -227,6 +292,8 @@ private fun LayoutItem(
     onLayoutSelected: () -> Unit,
     onEditLayout: () -> Unit,
     onCopyLayout: () -> Unit,
+    onShareLayout: () -> Unit,
+    onExportLayout: () -> Unit,
     onDeleteLayout: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -302,7 +369,25 @@ private fun LayoutItem(
                             onCopyLayout()
                         },
                     ) {
-                        Text(stringResource(R.string.copy))
+                        Text(stringResource(R.string.duplicate))
+                    }
+
+                    DropdownMenuItem(
+                        onClick = {
+                            showMenu = false
+                            onShareLayout()
+                        },
+                    ) {
+                        Text(stringResource(R.string.share))
+                    }
+
+                    DropdownMenuItem(
+                        onClick = {
+                            showMenu = false
+                            onExportLayout()
+                        },
+                    ) {
+                        Text(stringResource(R.string.save_to_file))
                     }
 
                     DropdownMenuItem(
@@ -328,6 +413,7 @@ private fun LayoutItem(
 private fun PreviewLayoutsScreen() {
     MelonTheme {
         LayoutsScreenContent(
+            snackbarHostState = remember { SnackbarHostState() },
             layouts = listOf(
                 LayoutConfiguration(
                     id = LayoutConfiguration.DEFAULT_ID,
@@ -353,6 +439,9 @@ private fun PreviewLayoutsScreen() {
             onCreateLayout = { },
             onEditLayout = { },
             onCopyLayout = { },
+            onShareLayout = { },
+            onExportLayout = { },
+            onImportLayout = { },
             onDeleteLayout = { },
             onUndoDelete = { },
             onBackClick = { }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import me.magnum.melonds.domain.model.layout.LayoutConfiguration
 import me.magnum.melonds.domain.repositories.LayoutsRepository
 import me.magnum.melonds.domain.repositories.SettingsRepository
+import me.magnum.melonds.impl.layout.LayoutSharingManager
 import me.magnum.melonds.ui.layouts.model.SelectedLayout
 import java.util.UUID
 import javax.inject.Inject
@@ -16,8 +17,9 @@ import javax.inject.Inject
 @HiltViewModel
 class LayoutsViewModel @Inject constructor(
     layoutsRepository: LayoutsRepository,
+    layoutSharingManager: LayoutSharingManager,
     private val settingsRepository: SettingsRepository,
-) : BaseLayoutsViewModel(layoutsRepository) {
+) : BaseLayoutsViewModel(layoutsRepository, layoutSharingManager) {
 
     private val _selectedLayoutId = MutableStateFlow(SelectedLayout(settingsRepository.getSelectedLayoutId(), SelectedLayout.SelectionReason.INITIAL_SELECTION))
     override val selectedLayoutId = _selectedLayoutId.asStateFlow()

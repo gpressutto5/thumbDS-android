@@ -5,6 +5,6 @@ object AppConfig {
     const val ndkVersion = "28.0.13004108"
 
     // Must never go below 41 (melonDS 2.0.1), otherwise settings migrations would run again
-    const val versionCode = 41
-    const val versionName = "0.1.0"
+    const val versionCode = 42
+    const val versionName = "0.2.0"
 }

@@ -122,16 +122,28 @@ class EmulatorViewModel @Inject constructor(
     private val retroAchievementsSubmissionHandler: RetroAchievementsSubmissionHandler,
     private val autoSaveStateStore: AutoSaveStateStore,
     private val sramProvider: SramProvider,
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+
+    companion object {
+        /**
+         * Starting, pausing, resuming, stopping and accessing save states must never overlap, otherwise a state could be saved while the emulator is running or already gone.
+         * There is a single emulator in the whole app, so this must be shared by all instances.
+         */
+        private val emulatorLock = Mutex()
+
+        /**
+         * The instance that started the game that is currently loaded. If the screen is recreated, the new instance can start before the old one is cleared, and the old one
+         * must not stop a game that isn't its own.
+         */
+        private var sessionOwner: EmulatorViewModel? = null
+    }
 
     private val sessionCoroutineScope = EmulatorSessionCoroutineScope()
     private var raSessionJob: Job? = null
 
-    // Pausing, resuming, stopping and accessing save states must never overlap, otherwise a state could be saved while the emulator is running or already gone
-    private val emulatorLock = Mutex()
-    private var isSessionStopped = true
     private var isHostPaused = false
+    private val isSessionStopped get() = sessionOwner !== this
 
     private val _emulatorState = MutableStateFlow<EmulatorState>(EmulatorState.Uninitialized)
     val emulatorState = _emulatorState.asStateFlow()
@@ -196,6 +208,7 @@ class EmulatorViewModel @Inject constructor(
                 stopSession(saveProgress = true)
                 screenshotFrameBufferProvider.clearBuffer()
             }
+            args.saveTo(savedStateHandle)
             launchEmulator(args)
         }
     }
@@ -272,7 +285,12 @@ class EmulatorViewModel @Inject constructor(
         val cheats = getRomInfo(rom)?.let { getRomEnabledCheats(it) } ?: emptyList()
         // Must be checked before loading the ROM, because that creates the save file if it doesn't exist yet
         val autoSaveState = findAutoSaveState(rom)
-        val result = emulatorManager.loadRom(rom, cheats)
+        val result = emulatorLock.withLock {
+            stopPreviousSession()
+            emulatorManager.loadRom(rom, cheats).also {
+                if (it is RomLaunchResult.LaunchSuccessful) sessionOwner = this@EmulatorViewModel
+            }
+        }
         when (result) {
             is RomLaunchResult.LaunchFailedRomNotFound,
             is RomLaunchResult.LaunchFailedRomNotSupported,
@@ -284,7 +302,6 @@ class EmulatorViewModel @Inject constructor(
                 if (!result.isGbaLoadSuccessful) {
                     _toastEvent.tryEmit(ToastEvent.GbaLoadFailed)
                 }
-                isSessionStopped = false
                 autoSaveState?.let { resumeFromAutoSaveState(it) }
                 _emulatorState.value = EmulatorState.RunningRom(rom)
                 startTrackingFps()
@@ -305,13 +322,17 @@ class EmulatorViewModel @Inject constructor(
                 startObservingLayoutForFirmware()
                 startObservingEmulatorEvents()
 
-                val result = emulatorManager.loadFirmware(consoleType)
+                val result = emulatorLock.withLock {
+                    stopPreviousSession()
+                    emulatorManager.loadFirmware(consoleType).also {
+                        if (it is FirmwareLaunchResult.LaunchSuccessful) sessionOwner = this@EmulatorViewModel
+                    }
+                }
                 when (result) {
                     is FirmwareLaunchResult.LaunchFailed -> {
                         _emulatorState.value = EmulatorState.FirmwareLoadError(result.reason)
                     }
                     FirmwareLaunchResult.LaunchSuccessful -> {
-                        isSessionStopped = false
                         _emulatorState.value = EmulatorState.RunningFirmware(consoleType)
                         startTrackingFps()
                     }
@@ -483,13 +504,21 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Must be called while holding [emulatorLock].
+     */
+    private fun stopPreviousSession() {
+        sessionOwner?.emulatorManager?.stopEmulator()
+        sessionOwner = null
+    }
+
     private suspend fun stopSession(saveProgress: Boolean) = emulatorLock.withLock {
         if (!isSessionStopped) {
             if (saveProgress) {
                 emulatorManager.pauseEmulator()
                 writeAutoSaveState()
             }
-            isSessionStopped = true
+            sessionOwner = null
             emulatorManager.stopEmulator()
         }
     }
@@ -1145,7 +1174,11 @@ class EmulatorViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         sessionCoroutineScope.cancel()
-        emulatorManager.cleanEmulator()
+        // The view model's scope is already cancelled at this point. If a state is still being saved, wait for it before stopping the emulator
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            stopSession(saveProgress = false)
+            emulatorManager.cleanEmulator()
+        }
     }
 
     private class EmulatorSessionCoroutineScope : CoroutineScope {

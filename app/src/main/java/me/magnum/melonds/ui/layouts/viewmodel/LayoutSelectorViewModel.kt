@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import me.magnum.melonds.domain.repositories.LayoutsRepository
+import me.magnum.melonds.impl.layout.LayoutSharingManager
 import me.magnum.melonds.ui.layouts.LayoutSelectorActivity
 import me.magnum.melonds.ui.layouts.model.SelectedLayout
 import java.util.UUID
@@ -16,8 +17,9 @@ import javax.inject.Inject
 @HiltViewModel
 class LayoutSelectorViewModel @Inject constructor(
     layoutsRepository: LayoutsRepository,
+    layoutSharingManager: LayoutSharingManager,
     savedStateHandle: SavedStateHandle,
-) : BaseLayoutsViewModel(layoutsRepository) {
+) : BaseLayoutsViewModel(layoutsRepository, layoutSharingManager) {
 
     private val initiallySelectedLayout = savedStateHandle.get<String?>(LayoutSelectorActivity.KEY_SELECTED_LAYOUT_ID)?.let {
         UUID.fromString(it)

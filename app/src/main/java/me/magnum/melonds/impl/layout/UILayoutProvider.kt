@@ -79,6 +79,11 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
             return populateLayoutIfRequired(bestLayoutVariant, variant)
         }
 
+        val scaledLayout = LayoutScaler.findAndScaleLayout(layoutConfiguration.layoutVariants, variant)
+        if (scaledLayout != null) {
+            return scaledLayout
+        }
+
         return defaultLayoutProvider.buildDefaultLayout(variant)
     }
 
