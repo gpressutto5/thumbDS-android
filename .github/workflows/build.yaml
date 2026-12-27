@@ -1,0 +1,53 @@
+name: ThumbDS APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master, one-hand ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: zulu
+          cache: gradle
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Build
+        env:
+          KEYSTORE: ${{ secrets.THUMBDS_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.THUMBDS_KEYSTORE_PASSWORD }}
+        run: |
+          STORE="$RUNNER_TEMP/keystore.jks"
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$STORE"
+          else
+            echo "::warning::No THUMBDS_KEYSTORE secret. Using a temporary key, so a later build can only be installed after uninstalling this one."
+            KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$STORE" -storepass "$KEYSTORE_PASSWORD" -alias thumbds -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ThumbDS"
+          fi
+          {
+            echo "MELONDS_KEYSTORE=$STORE"
+            echo "MELONDS_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "MELONDS_KEY_ALIAS=thumbds"
+            echo "MELONDS_KEY_PASSWORD=$KEYSTORE_PASSWORD"
+          } >> local.properties
+          chmod +x ./gradlew
+          # The Play Store flavor has no in-app updater. The GitHub one would offer updates of the original melonDS
+          ./gradlew :app:testPlayStoreProdDebugUnitTest :app:assemblePlayStoreProdRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ThumbDS
+          path: app/build/outputs/apk/playStoreProd/release/*.apk

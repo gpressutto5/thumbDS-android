@@ -29,7 +29,8 @@ android {
     compileSdk = AppConfig.compileSdkVersion
     ndkVersion = AppConfig.ndkVersion
     defaultConfig {
-        applicationId = "me.magnum.melonds"
+        // The namespace is kept from melonDS to make it easy to merge its updates. The application ID must be different so that both apps can be installed
+        applicationId = "io.github.gpressutto5.thumbds"
         minSdk = AppConfig.minSdkVersion
         targetSdk = AppConfig.targetSdkVersion
         versionCode = AppConfig.versionCode
