@@ -6,6 +6,8 @@ set -euo pipefail
 REPO="${THUMBDS_REPO:-gpressutto5/thumbDS-android}"
 DIRECTORY="${THUMBDS_KEY_DIR:-$HOME/thumbds-signing}"
 KEYSTORE="$DIRECTORY/thumbds.jks"
+REF="$(git -C "$(dirname "$0")" branch --show-current 2> /dev/null || true)"
+REF="${REF:-master}"
 PASSWORD_FILE="$DIRECTORY/password.txt"
 
 fail() { echo "Error: $1" >&2; exit 1; }
@@ -27,8 +29,8 @@ fi
 
 base64 < "$KEYSTORE" | tr -d '\n' | gh secret set THUMBDS_KEYSTORE --repo "$REPO"
 tr -d '\n' < "$PASSWORD_FILE" | gh secret set THUMBDS_KEYSTORE_PASSWORD --repo "$REPO"
-gh workflow run build.yaml --repo "$REPO" --ref master
+gh workflow run build.yaml --repo "$REPO" --ref "$REF"
 
 echo
-echo "Done. A build signed with the new key is starting: https://github.com/$REPO/actions"
+echo "Done. A build of $REF signed with the new key is starting: https://github.com/$REPO/actions"
 echo "Back up $DIRECTORY somewhere safe, such as a password manager. If you lose it, nobody who has the app will be able to update it."
