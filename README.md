@@ -2,7 +2,7 @@
 
 <img src="app/src/main/ic_launcher-web.png" alt="ThumbDS icon" width="96">
 
-A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one-handed gaming and quick play sessions. An alternative to doomscrolling.
+A fork of [melonDS](https://melonds.kuribo64.net/) designed to replace doomscrolling with quick, one-handed gaming sessions.
 
 > [!NOTE]
 > ThumbDS is in early development. Keep a backup of your save files.
