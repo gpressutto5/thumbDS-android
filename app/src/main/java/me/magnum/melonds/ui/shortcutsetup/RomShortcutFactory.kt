@@ -7,7 +7,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.widget.Toast
 import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
@@ -33,6 +35,17 @@ object RomShortcutFactory {
             .setIcon(IconCompat.createWithAdaptiveBitmap(buildShortcutBitmap(context, romIcon)))
             .setIntent(intent)
             .build()
+    }
+
+    /**
+     * Asks the home screen app to add the shortcut. The user still has to confirm it.
+     */
+    fun addToHomeScreen(context: Context, rom: Rom, romIcon: RomIcon) {
+        if (ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
+            ShortcutManagerCompat.requestPinShortcut(context, createShortcut(context, rom, romIcon), null)
+        } else {
+            Toast.makeText(context, R.string.shortcuts_not_supported, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun buildShortcutBitmap(context: Context, romIcon: RomIcon): Bitmap {

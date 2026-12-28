@@ -20,8 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import me.magnum.melonds.R
 import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.DownloadProgress
@@ -39,6 +41,7 @@ import me.magnum.melonds.ui.romlist.ui.NightlyUpdateDialog
 import me.magnum.melonds.ui.romlist.ui.ProdUpdateAvailableDialog
 import me.magnum.melonds.ui.romlist.ui.RomListScreen
 import me.magnum.melonds.ui.settings.SettingsActivity
+import me.magnum.melonds.ui.shortcutsetup.RomShortcutFactory
 import me.magnum.melonds.ui.theme.MelonTheme
 
 @AndroidEntryPoint
@@ -125,6 +128,11 @@ class RomListActivity : AppCompatActivity() {
                             putExtra(RomDetailsActivity.KEY_ROM, RomParcelable(rom))
                         }
                         startActivity(intent)
+                    },
+                    onAddRomToHomeScreen = { rom ->
+                        lifecycleScope.launch {
+                            RomShortcutFactory.addToHomeScreen(this@RomListActivity, rom, viewModel.getRomIcon(rom))
+                        }
                     },
                     onRefresh = viewModel::refreshRoms,
                     onDirectorySelected = viewModel::addRomSearchDirectory,

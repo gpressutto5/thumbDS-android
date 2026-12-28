@@ -75,6 +75,7 @@ fun RomListScreen(
     onFirmwareBoot: (ConsoleType) -> Unit,
     onRomSelected: (Rom) -> Unit,
     onRomConfigClick: (Rom) -> Unit,
+    onAddRomToHomeScreen: (Rom) -> Unit,
     onRefresh: () -> Unit,
     onDirectorySelected: (Uri) -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -148,6 +149,7 @@ fun RomListScreen(
                     rom = rom,
                     onClick = { onRomSelected(rom) },
                     onConfigClick = { onRomConfigClick(rom) },
+                    onAddToHomeScreen = { onAddRomToHomeScreen(rom) },
                     retrieveTitleIcon = { retrieveRomIcon(rom) },
                 )
             }

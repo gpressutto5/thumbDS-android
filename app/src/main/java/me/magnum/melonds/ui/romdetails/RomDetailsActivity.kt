@@ -2,7 +2,6 @@ package me.magnum.melonds.ui.romdetails
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -10,12 +9,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import me.magnum.melonds.R
 import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.ui.common.rom.EmulatorLaunchValidatorDelegate
@@ -92,14 +89,8 @@ class RomDetailsActivity : AppCompatActivity() {
     }
 
     private fun addToHomeScreen(rom: Rom) {
-        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
-            Toast.makeText(this, R.string.shortcuts_not_supported, Toast.LENGTH_LONG).show()
-            return
-        }
-
         lifecycleScope.launch {
-            val shortcut = RomShortcutFactory.createShortcut(this@RomDetailsActivity, rom, romDetailsViewModel.getRomIcon(rom))
-            ShortcutManagerCompat.requestPinShortcut(this@RomDetailsActivity, shortcut, null)
+            RomShortcutFactory.addToHomeScreen(this@RomDetailsActivity, rom, romDetailsViewModel.getRomIcon(rom))
         }
     }
 

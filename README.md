@@ -15,7 +15,7 @@ A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one
 
 ### Quick sessions
 *  **Continue where you left off:** the game is saved when you leave the app and restored the next time you open it. This doesn't use your save state slots, and it never replaces a newer save file.
-*  **Add to home screen:** create a shortcut that opens a game directly, from the menu in the game's page.
+*  **Add to home screen:** create a shortcut that opens a game directly. Touch and hold a game in the list, or use the ⋮ menu in its settings page.
 *  **Faster shortcuts:** games opened from a shortcut no longer wait for all your ROM folders to be scanned.
 
 ### Layouts

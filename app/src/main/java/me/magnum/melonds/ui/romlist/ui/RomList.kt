@@ -134,6 +134,7 @@ private fun PreviewRomListWithRoms() {
                 rom = rom,
                 onClick = { },
                 onConfigClick = { },
+                onAddToHomeScreen = { },
                 retrieveTitleIcon = { RomIcon(bitmap, RomIconFiltering.NONE) },
             )
         }
