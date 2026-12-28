@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -142,7 +143,8 @@ class EmulatorViewModel @Inject constructor(
     private val sessionCoroutineScope = EmulatorSessionCoroutineScope()
     private var raSessionJob: Job? = null
 
-    private var isHostPaused = false
+    // True while the screen is in the background. Nothing in the session may run the emulator or do periodic work during that time
+    private val isHostPaused = MutableStateFlow(false)
     private val isSessionStopped get() = sessionOwner !== this
 
     private val _emulatorState = MutableStateFlow<EmulatorState>(EmulatorState.Uninitialized)
@@ -288,7 +290,12 @@ class EmulatorViewModel @Inject constructor(
         val result = emulatorLock.withLock {
             stopPreviousSession()
             emulatorManager.loadRom(rom, cheats).also {
-                if (it is RomLaunchResult.LaunchSuccessful) sessionOwner = this@EmulatorViewModel
+                if (it is RomLaunchResult.LaunchSuccessful) {
+                    sessionOwner = this@EmulatorViewModel
+                    // Done before releasing the lock, otherwise leaving the screen in the meantime would save the game that just booted over the state that is about to be restored
+                    autoSaveState?.let { state -> restoreAutoSaveState(state) }
+                    pauseEmulatorIfHostPaused()
+                }
             }
         }
         when (result) {
@@ -302,7 +309,6 @@ class EmulatorViewModel @Inject constructor(
                 if (!result.isGbaLoadSuccessful) {
                     _toastEvent.tryEmit(ToastEvent.GbaLoadFailed)
                 }
-                autoSaveState?.let { resumeFromAutoSaveState(it) }
                 _emulatorState.value = EmulatorState.RunningRom(rom)
                 startTrackingFps()
                 startTrackingPlayTime(rom)
@@ -325,7 +331,10 @@ class EmulatorViewModel @Inject constructor(
                 val result = emulatorLock.withLock {
                     stopPreviousSession()
                     emulatorManager.loadFirmware(consoleType).also {
-                        if (it is FirmwareLaunchResult.LaunchSuccessful) sessionOwner = this@EmulatorViewModel
+                        if (it is FirmwareLaunchResult.LaunchSuccessful) {
+                            sessionOwner = this@EmulatorViewModel
+                            pauseEmulatorIfHostPaused()
+                        }
                     }
                 }
                 when (result) {
@@ -393,7 +402,7 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun onHostPaused() {
-        isHostPaused = true
+        isHostPaused.value = true
         sessionCoroutineScope.launch {
             emulatorLock.withLock {
                 emulatorManager.pauseEmulator()
@@ -403,7 +412,31 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun onHostResumed() {
-        isHostPaused = false
+        isHostPaused.value = false
+    }
+
+    private suspend fun awaitHostResumed() {
+        isHostPaused.first { !it }
+    }
+
+    /**
+     * Resumes the emulator unless the screen is in the background. When the screen comes back, it resumes the emulator itself if nothing else is being shown.
+     */
+    private suspend fun resumeEmulatorIfHostActive() {
+        if (!isHostPaused.value) {
+            emulatorManager.resumeEmulator()
+        }
+    }
+
+    /**
+     * Starting the emulator always leaves it running, even if the screen went to the background before, so it must be paused again.
+     *
+     * Must be called while holding [emulatorLock].
+     */
+    private suspend fun pauseEmulatorIfHostPaused() {
+        if (isHostPaused.value) {
+            emulatorManager.pauseEmulator()
+        }
     }
 
     private suspend fun findAutoSaveState(rom: Rom): File? {
@@ -420,7 +453,10 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
-    private suspend fun resumeFromAutoSaveState(state: File) = emulatorLock.withLock {
+    /**
+     * Must be called while holding [emulatorLock].
+     */
+    private suspend fun restoreAutoSaveState(state: File) {
         emulatorManager.pauseEmulator()
         if (emulatorManager.waitUntilPaused() && emulatorManager.loadState(state.toUri())) {
             autoSaveStateStore.markAsCurrent(state)
@@ -428,9 +464,7 @@ class EmulatorViewModel @Inject constructor(
         } else {
             _toastEvent.tryEmit(ToastEvent.AutoResumeFailed)
         }
-        if (!isHostPaused) {
-            emulatorManager.resumeEmulator()
-        }
+        resumeEmulatorIfHostActive()
     }
 
     /**
@@ -479,7 +513,7 @@ class EmulatorViewModel @Inject constructor(
     fun resumeEmulator() {
         sessionCoroutineScope.launch {
             emulatorLock.withLock {
-                emulatorManager.resumeEmulator()
+                resumeEmulatorIfHostActive()
             }
         }
     }
@@ -532,12 +566,21 @@ class EmulatorViewModel @Inject constructor(
 
     private fun startTrackingPlayTime(rom: Rom) {
         sessionCoroutineScope.launch {
-            var lastTime = System.currentTimeMillis()
-            while (isActive) {
-                delay(1000)
-                val now = System.currentTimeMillis()
-                romsRepository.addRomPlayTime(rom, (now - lastTime).milliseconds)
-                lastTime = now
+            // Time spent in the background is not play time
+            isHostPaused.collectLatest { isPaused ->
+                if (isPaused) return@collectLatest
+
+                var lastTime = System.currentTimeMillis()
+                try {
+                    while (true) {
+                        delay(1000)
+                        val now = System.currentTimeMillis()
+                        romsRepository.addRomPlayTime(rom, (now - lastTime).milliseconds)
+                        lastTime = now
+                    }
+                } finally {
+                    romsRepository.addRomPlayTime(rom, (System.currentTimeMillis() - lastTime).milliseconds)
+                }
             }
         }
     }
@@ -622,7 +665,7 @@ class EmulatorViewModel @Inject constructor(
                     if (!saveRomState(it.rom, slot)) {
                         _toastEvent.emit(ToastEvent.StateSaveFailed)
                     }
-                    emulatorManager.resumeEmulator()
+                    resumeEmulatorIfHostActive()
                 }
             }
         }
@@ -638,7 +681,7 @@ class EmulatorViewModel @Inject constructor(
                         if (!loadRomState(it.rom, slot)) {
                             _toastEvent.emit(ToastEvent.StateLoadFailed)
                         }
-                        emulatorManager.resumeEmulator()
+                        resumeEmulatorIfHostActive()
                     }
                 }
             }
@@ -656,7 +699,7 @@ class EmulatorViewModel @Inject constructor(
                         if (saveRomState(currentState.rom, quickSlot)) {
                             _toastEvent.emit(ToastEvent.QuickSaveSuccessful)
                         }
-                        emulatorManager.resumeEmulator()
+                        resumeEmulatorIfHostActive()
                     }
                 }
             }
@@ -681,7 +724,7 @@ class EmulatorViewModel @Inject constructor(
                             if (loadRomState(currentState.rom, quickSlot)) {
                                 _toastEvent.emit(ToastEvent.QuickLoadSuccessful)
                             }
-                            emulatorManager.resumeEmulator()
+                            resumeEmulatorIfHostActive()
                         }
                     }
                 } else {
@@ -1107,7 +1150,8 @@ class EmulatorViewModel @Inject constructor(
 
                     delay(30.seconds)
                     while (isActive) {
-                        // TODO: Should we pause the session if the app goes to background? If so, how?
+                        // Stop sending heartbeats while in the background, so that the user does not show up as playing
+                        awaitHostResumed()
                         val richPresenceDescription = MelonEmulator.getRichPresenceStatus()
                         retroAchievementsRepository.sendSessionHeartbeat(rom.retroAchievementsHash, isHardcoreModeEnabled, richPresenceDescription)
                         delay(2.minutes)
@@ -1121,6 +1165,7 @@ class EmulatorViewModel @Inject constructor(
         sessionCoroutineScope.launch {
             while (isActive) {
                 delay(1.seconds)
+                awaitHostResumed()
                 _currentFps.value = emulatorManager.getFps().roundToInt()
             }
         }

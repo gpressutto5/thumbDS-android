@@ -16,6 +16,7 @@ A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one
 
 ### Quick sessions
 *  **Continue where you left off:** the game is saved when you leave the app and restored the next time you open it. This doesn't use your save state slots, and it never replaces a newer save file.
+*  **Nothing runs in the background:** the game stops as soon as you leave the app, even if it's still loading. The play time counter and RetroAchievements activity stop too, and pick up again when you come back.
 *  **Add to home screen:** create a shortcut that opens a game directly. Touch and hold a game in the list, or use the ⋮ menu in its settings page.
 *  **Faster shortcuts:** games opened from a shortcut no longer wait for all your ROM folders to be scanned.
 
