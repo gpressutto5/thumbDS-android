@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [ '**' ]
+    # Publishes a release with the APK
+    tags: [ 'v*' ]
 
 permissions:
   contents: read
@@ -29,6 +31,14 @@ jobs:
           KEYSTORE: ${{ secrets.THUMBDS_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.THUMBDS_KEYSTORE_PASSWORD }}
         run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ -z "$KEYSTORE" ]; then
+              echo "::error::Releases must be signed with the permanent key"; exit 1
+            fi
+            if ! grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" buildSrc/src/main/kotlin/AppConfig.kt; then
+              echo "::error::The tag must match versionName in AppConfig.kt"; exit 1
+            fi
+          fi
           STORE="$RUNNER_TEMP/keystore.jks"
           if [ -n "$KEYSTORE" ]; then
             echo "$KEYSTORE" | base64 -d > "$STORE"
@@ -51,3 +61,28 @@ jobs:
         with:
           name: ThumbDS
           path: app/build/outputs/apk/playStoreProd/release/*.apk
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ThumbDS
+          path: apk
+
+      # The name must not change, because the README links to the APK of the latest release
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv apk/*.apk ThumbDS.apk
+          # It already exists if the tag was created together with a release on GitHub
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" ThumbDS.apk --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" ThumbDS.apk --repo "$GITHUB_REPOSITORY" --verify-tag --title "ThumbDS ${GITHUB_REF_NAME#v}" --generate-notes
+          fi

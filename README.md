@@ -25,12 +25,11 @@ A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one
 ## Installing
 You need a 64-bit device with Android 7.0 or newer.
 
-1.  Sign in to GitHub, which is required to download builds, and open the [latest successful builds](https://github.com/gpressutto5/thumbDS-android/actions/workflows/build.yaml?query=branch%3Amaster+is%3Asuccess).
-2.  Open the first one in the list and download **ThumbDS** from the *Artifacts* section at the bottom.
-3.  Unzip the file and open the APK on your phone. If Android asks, allow your browser or file manager to install apps.
-4.  Open ThumbDS, tap **Set ROM directory** and select the folder where you keep your games.
+1.  Download [ThumbDS.apk](https://github.com/gpressutto5/thumbDS-android/releases/latest/download/ThumbDS.apk) from the [latest release](https://github.com/gpressutto5/thumbDS-android/releases/latest).
+2.  Open it on your phone. If Android asks, allow your browser or file manager to install apps.
+3.  Open ThumbDS, tap **Set ROM directory** and select the folder where you keep your games.
 
-To update, install a newer build over the current one. Your saves, layouts and settings are kept. ThumbDS doesn't update itself.
+To update, install the latest release over the current version. Your saves, layouts and settings are kept. ThumbDS doesn't update itself.
 
 ## What ThumbDS adds to melonDS
 
@@ -72,6 +71,9 @@ You will need JDK 21 and the Android SDK, NDK and CMake.
 3.  The APK will be in `app/build/outputs/apk/playStoreProd/debug`
 
 Every push also builds an APK, available in the [Actions](https://github.com/gpressutto5/thumbDS-android/actions) tab.
+
+### Releasing
+Increase `versionCode` and `versionName` in `buildSrc/src/main/kotlin/AppConfig.kt`, then [create a release](https://github.com/gpressutto5/thumbDS-android/releases/new) with a new tag for the same version, such as `v0.3.0`, or just push the tag. The APK is built and added to the release a few minutes later. The tagged commit must not have `[skip ci]` in its message.
 
 ### Signing
 Android only installs an update if it's signed with the same key as the installed version. Run [`scripts/setup-signing.sh`](scripts/setup-signing.sh) once to create a permanent key and store it in the repository's secrets (`THUMBDS_KEYSTORE` and `THUMBDS_KEYSTORE_PASSWORD`). Without them, each build is signed with a temporary key.
