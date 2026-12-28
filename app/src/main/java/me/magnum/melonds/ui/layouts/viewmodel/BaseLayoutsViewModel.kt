@@ -40,6 +40,7 @@ abstract class BaseLayoutsViewModel(
         val newLayout = layout.copy(
             id = null,
             name = copyName,
+            type = LayoutConfiguration.LayoutType.CUSTOM,
         )
 
         viewModelScope.launch {

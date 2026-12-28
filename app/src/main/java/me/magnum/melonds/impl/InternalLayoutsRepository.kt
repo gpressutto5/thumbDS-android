@@ -1,6 +1,7 @@
 package me.magnum.melonds.impl
 
 import android.content.Context
+import androidx.annotation.StringRes
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withContext
 import me.magnum.melonds.R
 import me.magnum.melonds.common.Deletable
 import me.magnum.melonds.common.filterNotDeleted
+import me.magnum.melonds.domain.model.layout.DefaultLayoutStyle
 import me.magnum.melonds.domain.model.layout.LayoutConfiguration
 import me.magnum.melonds.domain.repositories.LayoutsRepository
 import me.magnum.melonds.impl.dtos.layout.LayoutConfigurationDto
@@ -120,7 +122,7 @@ class InternalLayoutsRepository(private val context: Context, private val gson: 
             } else {
                 val deletableLayouts = loadLayouts().map { Deletable(it, false) }
                 layouts.value = buildList {
-                    add(Deletable(buildDefaultLayout(), false))
+                    addAll(buildDefaultLayouts().map { Deletable(it, false) })
                     addAll(deletableLayouts)
                 }
                 areLayoutsLoaded = true
@@ -167,15 +169,24 @@ class InternalLayoutsRepository(private val context: Context, private val gson: 
         }
     }
 
-    private fun buildDefaultLayout(): LayoutConfiguration {
+    private fun buildDefaultLayouts(): List<LayoutConfiguration> {
+        return listOf(
+            buildDefaultLayout(LayoutConfiguration.DEFAULT_ID, R.string.default_layout_name, DefaultLayoutStyle.STANDARD),
+            buildDefaultLayout(LayoutConfiguration.COMFORT_ID, R.string.comfort_layout_name, DefaultLayoutStyle.COMFORT),
+            buildDefaultLayout(LayoutConfiguration.CLASSIC_ID, R.string.classic_layout_name, DefaultLayoutStyle.CLASSIC),
+        )
+    }
+
+    private fun buildDefaultLayout(id: UUID, @StringRes name: Int, style: DefaultLayoutStyle): LayoutConfiguration {
         return LayoutConfiguration(
-            id = LayoutConfiguration.DEFAULT_ID,
-            name = context.getString(R.string.default_layout_name),
+            id = id,
+            name = context.getString(name),
             type = LayoutConfiguration.LayoutType.DEFAULT,
             orientation = LayoutConfiguration.LayoutOrientation.FOLLOW_SYSTEM,
             useCustomOpacity = false,
             opacity = 50,
             layoutVariants = emptyMap(),
+            defaultStyle = style,
         )
     }
 }

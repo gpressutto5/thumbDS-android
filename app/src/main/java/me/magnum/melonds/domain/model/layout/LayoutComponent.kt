@@ -20,7 +20,11 @@ enum class LayoutComponent(val matchingInputs: List<Input>) {
     BUTTON_QUICK_SAVE(listOf(Input.QUICK_SAVE)),
     BUTTON_QUICK_LOAD(listOf(Input.QUICK_LOAD)),
     BUTTON_REWIND(listOf(Input.REWIND)),
-    BUTTON_MICROPHONE_TOGGLE(listOf(Input.MICROPHONE));
+    BUTTON_MICROPHONE_TOGGLE(listOf(Input.MICROPHONE)),
+    BUTTON_A(listOf(Input.A)),
+    BUTTON_B(listOf(Input.B)),
+    BUTTON_X(listOf(Input.X)),
+    BUTTON_Y(listOf(Input.Y));
 
     fun isScreen(): Boolean {
         return this == TOP_SCREEN || this == BOTTOM_SCREEN

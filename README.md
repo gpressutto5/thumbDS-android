@@ -19,6 +19,9 @@ A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one
 *  **Faster shortcuts:** games opened from a shortcut no longer wait for all your ROM folders to be scanned.
 
 ### Layouts
+*  **Two new layouts for one hand:** *Default* has both screens at the top and the controls at the bottom. *Comfort* has the controls between the screens, so that the touch screen is also within reach. In both, the buttons are in a column at the right edge and the rest of the space is for the floating stick. The default layout of melonDS is still available as *Classic*.
+*  **Separate buttons:** A, B, X and Y can be placed individually, besides the group with all four.
+*  **Copy the built-in layouts:** duplicate any of them to use it as a starting point.
 *  **Share layouts:** send a layout, including its background images, to someone else or save it to a file. Available in the layout's menu.
 *  **Import layouts:** add layouts from one of those files.
 *  **Layouts adapt to other phones:** a layout made for one screen is resized to fit phones with a different resolution or proportions, instead of being replaced by the default one.

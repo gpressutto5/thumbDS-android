@@ -124,7 +124,8 @@ class LayoutFileSerializer(private val gson: Gson) {
 
         val parsedLayout = gson.fromJson(layout, LayoutConfigurationDto::class.java).toModel()
         val validVariants = parsedLayout.layoutVariants.filterKeys { it.uiSize.x > 0 && it.uiSize.y > 0 }
-        if (validVariants.isEmpty()) return null
+        // A copy of a built-in layout that was never edited only has the style
+        if (validVariants.isEmpty() && !layout.has("defaultStyle")) return null
 
         return parsedLayout.copy(
             id = null,

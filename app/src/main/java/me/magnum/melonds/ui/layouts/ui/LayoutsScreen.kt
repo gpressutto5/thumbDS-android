@@ -299,13 +299,15 @@ private fun LayoutItem(
     var showMenu by remember { mutableStateOf(false) }
     val (mainFocusRequester, optionsFocusRequester) = remember { FocusRequester.createRefs() }
     val isCustomLayout = layout.type == LayoutConfiguration.LayoutType.CUSTOM
+    // The option to use the global layout is not an actual layout, so it has no ID and nothing can be done with it
+    val hasOptions = layout.id != null
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .focusRequester(mainFocusRequester)
             .focusProperties {
-                end = if (isCustomLayout) optionsFocusRequester else FocusRequester.Default
+                end = if (hasOptions) optionsFocusRequester else FocusRequester.Default
             }
             .clickable(onClick = onLayoutSelected)
             .onKeyEvent {
@@ -334,7 +336,7 @@ private fun LayoutItem(
             overflow = TextOverflow.Ellipsis,
         )
 
-        if (isCustomLayout) {
+        if (hasOptions) {
             Box {
                 IconButton(
                     modifier = Modifier
@@ -354,13 +356,15 @@ private fun LayoutItem(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
                 ) {
-                    DropdownMenuItem(
-                        onClick = {
-                            showMenu = false
-                            onEditLayout()
-                        },
-                    ) {
-                        Text(stringResource(R.string.edit))
+                    if (isCustomLayout) {
+                        DropdownMenuItem(
+                            onClick = {
+                                showMenu = false
+                                onEditLayout()
+                            },
+                        ) {
+                            Text(stringResource(R.string.edit))
+                        }
                     }
 
                     DropdownMenuItem(
@@ -372,31 +376,33 @@ private fun LayoutItem(
                         Text(stringResource(R.string.duplicate))
                     }
 
-                    DropdownMenuItem(
-                        onClick = {
-                            showMenu = false
-                            onShareLayout()
-                        },
-                    ) {
-                        Text(stringResource(R.string.share))
-                    }
+                    if (isCustomLayout) {
+                        DropdownMenuItem(
+                            onClick = {
+                                showMenu = false
+                                onShareLayout()
+                            },
+                        ) {
+                            Text(stringResource(R.string.share))
+                        }
 
-                    DropdownMenuItem(
-                        onClick = {
-                            showMenu = false
-                            onExportLayout()
-                        },
-                    ) {
-                        Text(stringResource(R.string.save_to_file))
-                    }
+                        DropdownMenuItem(
+                            onClick = {
+                                showMenu = false
+                                onExportLayout()
+                            },
+                        ) {
+                            Text(stringResource(R.string.save_to_file))
+                        }
 
-                    DropdownMenuItem(
-                        onClick = {
-                            showMenu = false
-                            onDeleteLayout()
-                        },
-                    ) {
-                        Text(stringResource(R.string.delete))
+                        DropdownMenuItem(
+                            onClick = {
+                                showMenu = false
+                                onDeleteLayout()
+                            },
+                        ) {
+                            Text(stringResource(R.string.delete))
+                        }
                     }
                 }
             }

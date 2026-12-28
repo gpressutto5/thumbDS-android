@@ -413,4 +413,10 @@
         <item quantity="one">%1$d layout importado</item>
         <item quantity="other">%1$d layouts importados</item>
     </plurals>
+    <string name="comfort_layout_name">Conforto</string>
+    <string name="classic_layout_name">Clássico</string>
+    <string name="input_a_button">Botão A</string>
+    <string name="input_b_button">Botão B</string>
+    <string name="input_x_button">Botão X</string>
+    <string name="input_y_button">Botão Y</string>
 </resources>

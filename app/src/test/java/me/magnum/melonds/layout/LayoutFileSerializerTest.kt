@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import me.magnum.melonds.domain.model.Point
 import me.magnum.melonds.domain.model.Rect
 import me.magnum.melonds.domain.model.layout.BackgroundMode
+import me.magnum.melonds.domain.model.layout.DefaultLayoutStyle
 import me.magnum.melonds.domain.model.layout.Insets
 import me.magnum.melonds.domain.model.layout.LayoutComponent
 import me.magnum.melonds.domain.model.layout.LayoutConfiguration
@@ -124,6 +125,18 @@ class LayoutFileSerializerTest {
         listOf("", "hello", "{}", "[]", "[1, null, {}]", "{\"layouts\": 3}", "{\"layouts\": [{\"layoutVariants\": []}]}", "[[[").forEach {
             assertTrue(it, serializer.deserialize(it).layouts.isEmpty())
         }
+    }
+
+    @Test
+    fun keepsStyleOfCopiedBuiltInLayout() {
+        val copy = layout.copy(id = null, layoutVariants = emptyMap(), defaultStyle = DefaultLayoutStyle.COMFORT)
+        assertEquals(listOf(copy), serializer.deserialize(serializer.serialize(listOf(copy), emptyList())).layouts)
+    }
+
+    @Test
+    fun layoutsWithoutStyleUseTheClassicOne() {
+        val content = file.replace("\"defaultStyle\":\"STANDARD\"", "\"ignored\":1")
+        assertEquals(DefaultLayoutStyle.CLASSIC, serializer.deserialize(content).layouts.single().defaultStyle)
     }
 
     @Test

@@ -10,10 +10,13 @@ data class LayoutConfiguration(
     val useCustomOpacity: Boolean,
     val opacity: Int,
     val layoutVariants: Map<UILayoutVariant, UILayout>,
+    val defaultStyle: DefaultLayoutStyle = DefaultLayoutStyle.STANDARD,
 ) {
 
     companion object {
         val DEFAULT_ID = UUID(0, 0)
+        val COMFORT_ID = UUID(0, 1)
+        val CLASSIC_ID = UUID(0, 2)
 
         fun newCustom(): LayoutConfiguration {
             return LayoutConfiguration(

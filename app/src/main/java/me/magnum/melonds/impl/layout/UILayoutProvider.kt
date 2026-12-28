@@ -1,12 +1,14 @@
 package me.magnum.melonds.impl.layout
 
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import me.magnum.melonds.domain.model.Point
 import me.magnum.melonds.domain.model.Rect
+import me.magnum.melonds.domain.model.input.FloatingStickConfiguration
 import me.magnum.melonds.domain.model.layout.Insets
 import me.magnum.melonds.domain.model.layout.LayoutConfiguration
 import me.magnum.melonds.domain.model.layout.LayoutDisplayPair
@@ -18,7 +20,10 @@ import me.magnum.melonds.domain.model.ui.Orientation
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(FlowPreview::class)
-class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider) {
+class UILayoutProvider(
+    private val defaultLayoutProvider: DefaultLayoutProvider,
+    floatingStickConfiguration: Flow<FloatingStickConfiguration>,
+) {
 
     private val currentUiSize = MutableStateFlow<Point?>(null)
     private val currentUiInsets = MutableStateFlow<Insets?>(null)
@@ -36,11 +41,13 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
 
     private val _currentLayoutConfiguration = MutableStateFlow<LayoutConfiguration?>(null)
 
-    val currentLayout = combine(_currentLayoutConfiguration, currentLayoutVariant) { layoutConfiguration, variant ->
+    val currentLayout = combine(_currentLayoutConfiguration, currentLayoutVariant, floatingStickConfiguration.distinctUntilChanged()) { layoutConfiguration, variant, floatingStick ->
         if (layoutConfiguration == null || variant == null) {
             null
         } else {
-            variant to getOptimalLayoutForVariant(layoutConfiguration, variant)
+            variant to getOptimalLayoutForVariant(layoutConfiguration, variant) {
+                defaultLayoutProvider.buildDefaultLayout(variant, layoutConfiguration.defaultStyle, floatingStick)
+            }
         }
     }
 
@@ -68,15 +75,15 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
         _currentLayoutConfiguration.value = layoutConfiguration
     }
 
-    private fun getOptimalLayoutForVariant(layoutConfiguration: LayoutConfiguration, variant: UILayoutVariant): UILayout {
+    private fun getOptimalLayoutForVariant(layoutConfiguration: LayoutConfiguration, variant: UILayoutVariant, buildDefaultLayout: () -> UILayout): UILayout {
         val exactLayoutMatch = layoutConfiguration.layoutVariants[variant]
         if (exactLayoutMatch != null) {
-            return populateLayoutIfRequired(exactLayoutMatch, variant)
+            return populateLayoutIfRequired(exactLayoutMatch, variant, buildDefaultLayout)
         }
 
-        val bestLayoutVariant = findSimilarLayoutVariant(layoutConfiguration, variant)
+        val bestLayoutVariant = findSimilarLayoutVariant(layoutConfiguration, variant, buildDefaultLayout)
         if (bestLayoutVariant != null) {
-            return populateLayoutIfRequired(bestLayoutVariant, variant)
+            return populateLayoutIfRequired(bestLayoutVariant, variant, buildDefaultLayout)
         }
 
         val scaledLayout = LayoutScaler.findAndScaleLayout(layoutConfiguration.layoutVariants, variant)
@@ -84,19 +91,19 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
             return scaledLayout
         }
 
-        return defaultLayoutProvider.buildDefaultLayout(variant)
+        return buildDefaultLayout()
     }
 
     /**
      * Populates the given [layout] with default components if they were not placed by the user.
      */
-    private fun populateLayoutIfRequired(layout: UILayout, variant: UILayoutVariant): UILayout {
+    private fun populateLayoutIfRequired(layout: UILayout, variant: UILayoutVariant, buildDefaultLayout: () -> UILayout): UILayout {
         val mainScreenRequiresDefaultLayout = layout.mainScreenLayout.components == null
         val secondaryScreenRequiresDefaultLayout = layout.secondaryScreenLayout.components == null && variant.displays.secondaryScreenDisplay != null
         val requiresDefaultLayout = mainScreenRequiresDefaultLayout || secondaryScreenRequiresDefaultLayout
 
         return if (requiresDefaultLayout) {
-            val defaultLayout = defaultLayoutProvider.buildDefaultLayout(variant)
+            val defaultLayout = buildDefaultLayout()
             val mainScreenLayout = if (mainScreenRequiresDefaultLayout) {
                 layout.mainScreenLayout.copy(components = defaultLayout.mainScreenLayout.components)
             } else {
@@ -119,6 +126,7 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
     private fun findSimilarLayoutVariant(
         layoutConfiguration: LayoutConfiguration,
         variant: UILayoutVariant,
+        buildDefaultLayout: () -> UILayout,
     ): UILayout? {
         if (variant.displays.secondaryScreenDisplay != null) {
             // The device has 2 displays. Try to find an equal layout with the screens swapped. Strip remaining variant information since it only refers to the main screen
@@ -166,7 +174,7 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
             val noSecondaryDisplayMatch = layoutConfiguration.layoutVariants[noSecondaryDisplayVariant]
             if (noSecondaryDisplayMatch != null) {
                 // Copy screen layouts from the default layout
-                val defaultLayout = defaultLayoutProvider.buildDefaultLayout(variant)
+                val defaultLayout = buildDefaultLayout()
                 val mainScreenLayoutComponents = noSecondaryDisplayMatch.mainScreenLayout.components.orEmpty().toMutableList().apply {
                     removeAll { it.isScreen() }
                     defaultLayout.mainScreenLayout.components?.filter { it.isScreen() }?.let {

@@ -9,6 +9,10 @@ fun getLayoutComponentName(layoutComponent: LayoutComponent): Int {
         LayoutComponent.BOTTOM_SCREEN -> R.string.bottom_screen
         LayoutComponent.DPAD -> R.string.input_dpad
         LayoutComponent.BUTTONS -> R.string.input_abxy_buttons
+        LayoutComponent.BUTTON_A -> R.string.input_a_button
+        LayoutComponent.BUTTON_B -> R.string.input_b_button
+        LayoutComponent.BUTTON_X -> R.string.input_x_button
+        LayoutComponent.BUTTON_Y -> R.string.input_y_button
         LayoutComponent.BUTTON_L -> R.string.input_l
         LayoutComponent.BUTTON_R -> R.string.input_r
         LayoutComponent.BUTTON_START -> R.string.input_start

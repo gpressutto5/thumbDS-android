@@ -16,6 +16,8 @@ class SingleButtonInputHandler(inputListener: IInputListener, private val input:
                 inputListener.onKeyReleased(input)
                 performHapticFeedback(v, HapticFeedbackType.KEY_RELEASE)
             }
+            // The system took over the touch. Without this, the button would stay pressed
+            MotionEvent.ACTION_CANCEL -> inputListener.onKeyReleased(input)
         }
         return true
     }

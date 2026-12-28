@@ -683,4 +683,10 @@
         <item quantity="one">%1$d layout imported</item>
         <item quantity="other">%1$d layouts imported</item>
     </plurals>
+    <string name="comfort_layout_name">Comfort</string>
+    <string name="classic_layout_name">Classic</string>
+    <string name="input_a_button">A Button</string>
+    <string name="input_b_button">B Button</string>
+    <string name="input_x_button">X Button</string>
+    <string name="input_y_button">Y Button</string>
 </resources>

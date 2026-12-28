@@ -9,6 +9,8 @@ import me.magnum.melonds.domain.model.Rect
 import me.magnum.melonds.domain.model.SCREEN_HEIGHT
 import me.magnum.melonds.domain.model.SCREEN_WIDTH
 import me.magnum.melonds.domain.model.consoleAspectRatio
+import me.magnum.melonds.domain.model.input.FloatingStickConfiguration
+import me.magnum.melonds.domain.model.layout.DefaultLayoutStyle
 import me.magnum.melonds.domain.model.layout.Insets
 import me.magnum.melonds.domain.model.layout.LayoutComponent
 import me.magnum.melonds.domain.model.layout.LayoutDisplay
@@ -27,7 +29,9 @@ class DefaultLayoutProvider(
     private val screenUnitsConverter: ScreenUnitsConverter,
 ) {
 
-    fun buildDefaultLayout(variant: UILayoutVariant): UILayout {
+    private val oneHandedLayoutBuilder = OneHandedLayoutBuilder { screenUnitsConverter.dpToPixels(it).toInt() }
+
+    fun buildDefaultLayout(variant: UILayoutVariant, style: DefaultLayoutStyle, floatingStick: FloatingStickConfiguration): UILayout {
         val width = variant.uiSize.x
         val height = variant.uiSize.y
         val orientation = variant.orientation
@@ -75,7 +79,11 @@ class DefaultLayoutProvider(
                         buildDefaultFoldingPortraitLayout(width, height, folds, mainDisplayInsets)
                     } else {
                         // Simple portrait layout. Ignore vertical fold since there's no good way to support it
-                        buildDefaultPortraitLayout(width, height, mainDisplayInsets)
+                        when (style) {
+                            DefaultLayoutStyle.STANDARD -> oneHandedLayoutBuilder.build(width, height, mainDisplayInsets, controlsBetweenScreens = false, floatingStick)
+                            DefaultLayoutStyle.COMFORT -> oneHandedLayoutBuilder.build(width, height, mainDisplayInsets, controlsBetweenScreens = true, floatingStick)
+                            DefaultLayoutStyle.CLASSIC -> buildDefaultPortraitLayout(width, height, mainDisplayInsets)
+                        }
                     }
                 }
                 Orientation.LANDSCAPE -> {

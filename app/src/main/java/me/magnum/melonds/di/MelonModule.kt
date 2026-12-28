@@ -181,8 +181,8 @@ object MelonModule {
     }
 
     @Provides
-    fun provideUILayoutProvider(defaultLayoutProvider: DefaultLayoutProvider): UILayoutProvider {
-        return UILayoutProvider(defaultLayoutProvider)
+    fun provideUILayoutProvider(defaultLayoutProvider: DefaultLayoutProvider, settingsRepository: SettingsRepository): UILayoutProvider {
+        return UILayoutProvider(defaultLayoutProvider, settingsRepository.getFloatingStickConfiguration())
     }
 
     @Provides

@@ -1,6 +1,7 @@
 package me.magnum.melonds.impl.dtos.layout
 
 import com.google.gson.annotations.SerializedName
+import me.magnum.melonds.domain.model.layout.DefaultLayoutStyle
 import me.magnum.melonds.domain.model.layout.LayoutConfiguration
 import me.magnum.melonds.utils.enumValueOfIgnoreCase
 import java.util.UUID
@@ -20,6 +21,8 @@ data class LayoutConfigurationDto(
     val opacity: Int,
     @SerializedName("layoutVariants")
     val layoutVariants: List<LayoutEntryDto>,
+    @SerializedName("defaultStyle")
+    val defaultStyle: String? = null,
 ) {
 
     companion object {
@@ -34,6 +37,7 @@ data class LayoutConfigurationDto(
                 layoutConfiguration.layoutVariants.map {
                     LayoutEntryDto(UILayoutVariantDto.fromModel(it.key), UILayoutDto.fromModel(it.value))
                 },
+                layoutConfiguration.defaultStyle.name,
             )
         }
     }
@@ -49,6 +53,8 @@ data class LayoutConfigurationDto(
             layoutVariants.associate {
                 it.variant.toModel() to it.layout.toModel()
             },
+            // Layouts without a style were created when the classic one was the only one
+            defaultStyle?.let { enumValueOfIgnoreCase<DefaultLayoutStyle>(it) } ?: DefaultLayoutStyle.CLASSIC,
         )
     }
 
