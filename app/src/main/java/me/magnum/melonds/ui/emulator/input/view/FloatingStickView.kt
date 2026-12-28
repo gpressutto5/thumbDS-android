@@ -35,6 +35,8 @@ class FloatingStickView(
         private const val KNOB_RADIUS_DP = 24f
         private const val TAP_TIMEOUT_MS = 300L
         private const val MINIMUM_KEY_HOLD_MS = 70L
+        /** Quick flicks, which are normally used to navigate menus, must not press B */
+        private const val RUN_DELAY_MS = 200L
     }
 
     private val density = resources.displayMetrics.density
@@ -47,33 +49,45 @@ class FloatingStickView(
         tapTimeoutMs = TAP_TIMEOUT_MS,
         allowDiagonals = configuration.allowDiagonals,
     )
+    private val scheduler = object : TimedKeyPresser.Scheduler {
+        private val handler = Handler(Looper.getMainLooper())
+
+        override fun now() = SystemClock.uptimeMillis()
+
+        override fun schedule(delayMs: Long, action: Runnable) {
+            handler.postDelayed(action, delayMs)
+        }
+
+        override fun cancel(action: Runnable) {
+            handler.removeCallbacks(action)
+        }
+    }
     private val keyPresser = TimedKeyPresser(
         minimumHoldMs = MINIMUM_KEY_HOLD_MS,
-        scheduler = object : TimedKeyPresser.Scheduler {
-            private val handler = Handler(Looper.getMainLooper())
-
-            override fun now() = SystemClock.uptimeMillis()
-
-            override fun schedule(delayMs: Long, action: Runnable) {
-                handler.postDelayed(action, delayMs)
-            }
-
-            override fun cancel(action: Runnable) {
-                handler.removeCallbacks(action)
-            }
-        },
+        scheduler = scheduler,
         onPress = inputListener::onKeyPress,
         onRelease = inputListener::onKeyReleased,
     )
 
     private var pointerId = MotionEvent.INVALID_POINTER_ID
     private var pressedDirections: Set<Input> = emptySet()
+    private var wasFullyPushed = false
+    private var isRunning = false
+    private val startRunning = Runnable {
+        isRunning = true
+        keyPresser.press(Input.B)
+        performHaptic(HapticFeedbackConstants.CLOCK_TICK)
+        invalidate()
+    }
 
     private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(150, 80, 80, 80)
     }
     private val knobPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(230, 200, 200, 200)
+    }
+    private val runningKnobPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -117,6 +131,7 @@ class FloatingStickView(
         gesture.onCancel()
         pointerId = MotionEvent.INVALID_POINTER_ID
         pressedDirections = emptySet()
+        updateRunning()
         keyPresser.releaseAll()
         invalidate()
     }
@@ -125,6 +140,7 @@ class FloatingStickView(
         invalidate()
         if (!configuration.isStickEnabled) return
 
+        updateRunning()
         val newDirections = gesture.directions
         if (newDirections == pressedDirections) return
 
@@ -134,6 +150,22 @@ class FloatingStickView(
             performHaptic(HapticFeedbackConstants.CLOCK_TICK)
         }
         pressedDirections = newDirections
+    }
+
+    private fun updateRunning() {
+        val isFullyPushed = configuration.runWhenFullyPushed && gesture.isFullyPushed
+        if (isFullyPushed == wasFullyPushed) return
+
+        wasFullyPushed = isFullyPushed
+        if (isFullyPushed) {
+            scheduler.schedule(RUN_DELAY_MS, startRunning)
+        } else {
+            scheduler.cancel(startRunning)
+            if (isRunning) {
+                isRunning = false
+                keyPresser.release(Input.B)
+            }
+        }
     }
 
     private fun performHaptic(type: Int) {
@@ -147,7 +179,7 @@ class FloatingStickView(
         if (!configuration.isStickEnabled || !gesture.isDragging) return
 
         canvas.drawCircle(gesture.centerX, gesture.centerY, stickRadius, basePaint)
-        canvas.drawCircle(gesture.pointerX, gesture.pointerY, knobRadius, knobPaint)
+        canvas.drawCircle(gesture.pointerX, gesture.pointerY, knobRadius, if (isRunning) runningKnobPaint else knobPaint)
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {

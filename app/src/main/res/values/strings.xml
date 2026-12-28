@@ -689,4 +689,7 @@
     <string name="input_b_button">B Button</string>
     <string name="input_x_button">X Button</string>
     <string name="input_y_button">Y Button</string>
+    <string name="left_handed_layout_name">%1$s (left-handed)</string>
+    <string name="floating_stick_run">Push the stick fully to run</string>
+    <string name="floating_stick_run_summary">Holds B while the stick is at its limit. In menus, B may go back</string>
 </resources>

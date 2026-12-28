@@ -419,4 +419,7 @@
     <string name="input_b_button">Botão B</string>
     <string name="input_x_button">Botão X</string>
     <string name="input_y_button">Botão Y</string>
+    <string name="left_handed_layout_name">%1$s (canhoto)</string>
+    <string name="floating_stick_run">Empurrar o analógico até o fim para correr</string>
+    <string name="floating_stick_run_summary">Segura B enquanto o analógico está no limite. Nos menus, o B pode voltar</string>
 </resources>

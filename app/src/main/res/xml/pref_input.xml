@@ -41,6 +41,14 @@
             android:defaultValue="false" />
 
     <SwitchPreference
+            android:key="input_floating_stick_run"
+            android:title="@string/floating_stick_run"
+            android:summary="@string/floating_stick_run_summary"
+            android:dependency="input_floating_stick"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false" />
+
+    <SwitchPreference
             android:key="input_tap_to_a"
             android:title="@string/tap_to_a"
             android:summary="@string/tap_to_a_summary"

@@ -1,7 +1,6 @@
 package me.magnum.melonds.impl
 
 import android.content.Context
-import androidx.annotation.StringRes
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
@@ -170,17 +169,29 @@ class InternalLayoutsRepository(private val context: Context, private val gson: 
     }
 
     private fun buildDefaultLayouts(): List<LayoutConfiguration> {
+        val defaultName = context.getString(R.string.default_layout_name)
+        val comfortName = context.getString(R.string.comfort_layout_name)
         return listOf(
-            buildDefaultLayout(LayoutConfiguration.DEFAULT_ID, R.string.default_layout_name, DefaultLayoutStyle.STANDARD),
-            buildDefaultLayout(LayoutConfiguration.COMFORT_ID, R.string.comfort_layout_name, DefaultLayoutStyle.COMFORT),
-            buildDefaultLayout(LayoutConfiguration.CLASSIC_ID, R.string.classic_layout_name, DefaultLayoutStyle.CLASSIC),
+            buildDefaultLayout(LayoutConfiguration.DEFAULT_ID, defaultName, DefaultLayoutStyle.STANDARD),
+            buildDefaultLayout(LayoutConfiguration.COMFORT_ID, comfortName, DefaultLayoutStyle.COMFORT),
+            buildDefaultLayout(
+                id = LayoutConfiguration.DEFAULT_LEFT_HANDED_ID,
+                name = context.getString(R.string.left_handed_layout_name, defaultName),
+                style = DefaultLayoutStyle.STANDARD_LEFT_HANDED,
+            ),
+            buildDefaultLayout(
+                id = LayoutConfiguration.COMFORT_LEFT_HANDED_ID,
+                name = context.getString(R.string.left_handed_layout_name, comfortName),
+                style = DefaultLayoutStyle.COMFORT_LEFT_HANDED,
+            ),
+            buildDefaultLayout(LayoutConfiguration.CLASSIC_ID, context.getString(R.string.classic_layout_name), DefaultLayoutStyle.CLASSIC),
         )
     }
 
-    private fun buildDefaultLayout(id: UUID, @StringRes name: Int, style: DefaultLayoutStyle): LayoutConfiguration {
+    private fun buildDefaultLayout(id: UUID, name: String, style: DefaultLayoutStyle): LayoutConfiguration {
         return LayoutConfiguration(
             id = id,
-            name = context.getString(name),
+            name = name,
             type = LayoutConfiguration.LayoutType.DEFAULT,
             orientation = LayoutConfiguration.LayoutOrientation.FOLLOW_SYSTEM,
             useCustomOpacity = false,

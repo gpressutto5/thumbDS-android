@@ -23,11 +23,16 @@ class FloatingStickGesture(
         private const val HYSTERESIS_DEGREES = 10f
         /** Once engaged, the stick only disengages when the finger gets this close to the centre (relative to the dead zone) */
         private const val RELEASE_RATIO = 0.7f
+        /** How far the stick must be from the centre to be considered fully pushed, relative to the radius, and how close it must get to no longer be */
+        private const val FULL_PUSH_RATIO = 0.95f
+        private const val FULL_PUSH_RELEASE_RATIO = 0.75f
     }
 
     var isTracking = false
         private set
     var isDragging = false
+        private set
+    var isFullyPushed = false
         private set
     var centerX = 0f
         private set
@@ -52,6 +57,7 @@ class FloatingStickGesture(
         pointerY = y
         downTime = time
         sector = -1
+        isFullyPushed = false
         directions = emptySet()
     }
 
@@ -67,6 +73,7 @@ class FloatingStickGesture(
         val threshold = if (sector == -1) deadZone else deadZone * RELEASE_RATIO
         if (distance < threshold) {
             sector = -1
+            isFullyPushed = false
             directions = emptySet()
             return
         }
@@ -74,6 +81,7 @@ class FloatingStickGesture(
         isDragging = true
         sector = findSector(dx, dy)
         directions = sectorDirections(sector)
+        isFullyPushed = distance >= radius * if (isFullyPushed) FULL_PUSH_RELEASE_RATIO else FULL_PUSH_RATIO
 
         if (distance > radius) {
             centerX = x - dx / distance * radius
@@ -97,6 +105,7 @@ class FloatingStickGesture(
     private fun reset() {
         isTracking = false
         isDragging = false
+        isFullyPushed = false
         sector = -1
         directions = emptySet()
     }

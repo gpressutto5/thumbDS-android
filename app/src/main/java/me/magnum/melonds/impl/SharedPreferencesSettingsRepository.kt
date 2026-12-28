@@ -493,8 +493,9 @@ class SharedPreferencesSettingsRepository(
             getOrCreatePreferenceSharedFlow("input_floating_stick") { preferences.getBoolean("input_floating_stick", true) },
             getOrCreatePreferenceSharedFlow("input_tap_to_a") { preferences.getBoolean("input_tap_to_a", true) },
             getOrCreatePreferenceSharedFlow("input_floating_stick_diagonals") { preferences.getBoolean("input_floating_stick_diagonals", false) },
-        ) { isStickEnabled, isTapToAEnabled, allowDiagonals ->
-            FloatingStickConfiguration(isStickEnabled, isTapToAEnabled, allowDiagonals)
+            getOrCreatePreferenceSharedFlow("input_floating_stick_run") { preferences.getBoolean("input_floating_stick_run", false) },
+        ) { isStickEnabled, isTapToAEnabled, allowDiagonals, runWhenFullyPushed ->
+            FloatingStickConfiguration(isStickEnabled, isTapToAEnabled, allowDiagonals, runWhenFullyPushed)
         }
     }
 

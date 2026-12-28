@@ -94,6 +94,26 @@ class FloatingStickGestureTest {
     }
 
     @Test
+    fun fullPushNeedsTheEdgeAndIsLostWhenReturning() {
+        val gesture = gesture()
+        gesture.onDown(100f, 100f, 0)
+        gesture.onMove(140f, 100f)
+        assertFalse(gesture.isFullyPushed)
+        gesture.onMove(148f, 100f)
+        assertTrue(gesture.isFullyPushed)
+        // Small movements don't change it
+        gesture.onMove(140f, 100f)
+        assertTrue(gesture.isFullyPushed)
+        gesture.onMove(130f, 100f)
+        assertFalse(gesture.isFullyPushed)
+        assertEquals(setOf(Input.RIGHT), gesture.directions)
+        gesture.onMove(300f, 100f)
+        assertTrue(gesture.isFullyPushed)
+        gesture.onUp(1000)
+        assertFalse(gesture.isFullyPushed)
+    }
+
+    @Test
     fun centreFollowsTheFingerSoReversingIsQuick() {
         val gesture = gesture()
         gesture.onDown(100f, 100f, 0)

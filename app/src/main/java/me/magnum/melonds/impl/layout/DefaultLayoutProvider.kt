@@ -80,8 +80,17 @@ class DefaultLayoutProvider(
                     } else {
                         // Simple portrait layout. Ignore vertical fold since there's no good way to support it
                         when (style) {
-                            DefaultLayoutStyle.STANDARD -> oneHandedLayoutBuilder.build(width, height, mainDisplayInsets, controlsBetweenScreens = false, floatingStick)
-                            DefaultLayoutStyle.COMFORT -> oneHandedLayoutBuilder.build(width, height, mainDisplayInsets, controlsBetweenScreens = true, floatingStick)
+                            DefaultLayoutStyle.STANDARD,
+                            DefaultLayoutStyle.STANDARD_LEFT_HANDED,
+                            DefaultLayoutStyle.COMFORT,
+                            DefaultLayoutStyle.COMFORT_LEFT_HANDED -> oneHandedLayoutBuilder.build(
+                                width = width,
+                                height = height,
+                                insets = mainDisplayInsets,
+                                controlsBetweenScreens = style == DefaultLayoutStyle.COMFORT || style == DefaultLayoutStyle.COMFORT_LEFT_HANDED,
+                                isLeftHanded = style == DefaultLayoutStyle.STANDARD_LEFT_HANDED || style == DefaultLayoutStyle.COMFORT_LEFT_HANDED,
+                                floatingStick = floatingStick,
+                            )
                             DefaultLayoutStyle.CLASSIC -> buildDefaultPortraitLayout(width, height, mainDisplayInsets)
                         }
                     }

@@ -25,18 +25,19 @@ class OneHandedLayoutBuilderTest {
     )
     private val floatingControls = FloatingStickConfiguration(isStickEnabled = true, isTapToAEnabled = true, allowDiagonals = false)
 
-    private fun build(screen: Screen, controlsBetweenScreens: Boolean, floatingStick: FloatingStickConfiguration): Map<LayoutComponent, Rect> {
+    private fun build(screen: Screen, controlsBetweenScreens: Boolean, floatingStick: FloatingStickConfiguration, isLeftHanded: Boolean = false): Map<LayoutComponent, Rect> {
         val builder = OneHandedLayoutBuilder { (it * screen.density).toInt() }
-        return builder.build(screen.width, screen.height, screen.insets, controlsBetweenScreens, floatingStick).components!!.associate { it.component to it.rect }
+        return builder.build(screen.width, screen.height, screen.insets, controlsBetweenScreens, isLeftHanded, floatingStick).components!!.associate { it.component to it.rect }
     }
 
     private fun Rect.overlaps(other: Rect) = x < other.right && other.x < right && y < other.bottom && other.y < bottom
 
     @Test
     fun componentsFitAndDoNotOverlap() {
-        for (screen in screens) for (between in listOf(true, false)) for (stick in listOf(true, false)) for (tap in listOf(true, false)) {
-            val components = build(screen, between, FloatingStickConfiguration(stick, tap, false)).toList()
-            val description = "${screen.width}x${screen.height} between=$between stick=$stick tap=$tap"
+        val options = listOf(true, false)
+        for (screen in screens) for (between in options) for (stick in options) for (tap in options) for (left in options) {
+            val components = build(screen, between, FloatingStickConfiguration(stick, tap, false), left).toList()
+            val description = "${screen.width}x${screen.height} between=$between stick=$stick tap=$tap left=$left"
             val safeArea = Rect(0, screen.insets.top, screen.width, screen.height - screen.insets.top)
             components.forEachIndexed { index, (component, rect) ->
                 assertTrue("$description: $component is too small $rect", rect.width > 0 && rect.height > 0)
@@ -64,6 +65,22 @@ class OneHandedLayoutBuilderTest {
                 assertEquals(topScreen.width to topScreen.height, bottomScreen.width to bottomScreen.height)
                 assertEquals(4f / 3f, topScreen.width.toFloat() / topScreen.height, 0.02f)
             }
+        }
+    }
+
+    @Test
+    fun leftHandedLayoutIsMirroredButKeepsTheOrderOfPairs() {
+        for (screen in screens) for (between in listOf(true, false)) {
+            val right = build(screen, between, floatingControls)
+            val left = build(screen, between, floatingControls, isLeftHanded = true)
+
+            assertEquals(right.keys, left.keys)
+            assertEquals(right.getValue(LayoutComponent.TOP_SCREEN), left.getValue(LayoutComponent.TOP_SCREEN))
+            assertEquals(right.getValue(LayoutComponent.BOTTOM_SCREEN), left.getValue(LayoutComponent.BOTTOM_SCREEN))
+            val button = right.getValue(LayoutComponent.BUTTON_B)
+            assertEquals(button.copy(x = screen.width - button.right), left.getValue(LayoutComponent.BUTTON_B))
+            assertTrue(left.getValue(LayoutComponent.BUTTON_L).x < left.getValue(LayoutComponent.BUTTON_R).x)
+            assertTrue(left.getValue(LayoutComponent.BUTTON_SELECT).x < left.getValue(LayoutComponent.BUTTON_START).x)
         }
     }
 

@@ -11,6 +11,7 @@ A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one
 
 ### Playing with one hand
 *  **Floating stick:** drag anywhere outside the buttons and the touch screen, and a stick appears under your thumb. Four directions by default, with optional diagonals.
+*  **Run with the stick:** optionally hold B while the stick is pushed all the way, so that you can run without a second finger. Off by default, since B may also go back in menus.
 *  **Tap to press A:** tap any of those same areas, including the non-touch screen.
 
 ### Quick sessions
@@ -19,7 +20,7 @@ A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one
 *  **Faster shortcuts:** games opened from a shortcut no longer wait for all your ROM folders to be scanned.
 
 ### Layouts
-*  **Two new layouts for one hand:** *Default* has both screens at the top and the controls at the bottom. *Comfort* has the controls between the screens, so that the touch screen is also within reach. In both, the buttons are in a column at the right edge and the rest of the space is for the floating stick. The default layout of melonDS is still available as *Classic*.
+*  **Two new layouts for one hand:** *Default* has both screens at the top and the controls at the bottom. *Comfort* has the controls between the screens, so that the touch screen is also within reach. In both, the buttons are in a column at one edge and the rest of the space is for the floating stick. Each one has a version for the right hand and another for the left. The default layout of melonDS is still available as *Classic*.
 *  **Separate buttons:** A, B, X and Y can be placed individually, besides the group with all four.
 *  **Copy the built-in layouts:** duplicate any of them to use it as a starting point.
 *  **Share layouts:** send a layout, including its background images, to someone else or save it to a file. Available in the layout's menu.

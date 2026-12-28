@@ -10,8 +10,8 @@ import me.magnum.melonds.domain.model.layout.ScreenLayout
 import kotlin.math.min
 
 /**
- * Creates the portrait layouts to play with the right thumb. The buttons are in a column at the right edge and the rest of the space is left for the floating stick, where a tap
- * also presses A.
+ * Creates the portrait layouts to play with one thumb. The buttons are in a column next to the edge on that side and the rest of the space is left for the floating stick, where
+ * a tap also presses A.
  */
 class OneHandedLayoutBuilder(private val dpToPixels: (Float) -> Int) {
 
@@ -30,8 +30,16 @@ class OneHandedLayoutBuilder(private val dpToPixels: (Float) -> Int) {
 
     /**
      * @param controlsBetweenScreens Whether the controls go between the two screens or below them
+     * @param isLeftHanded Whether the controls are placed for the left thumb instead of the right one
      */
-    fun build(width: Int, height: Int, insets: Insets, controlsBetweenScreens: Boolean, floatingStick: FloatingStickConfiguration): ScreenLayout {
+    fun build(
+        width: Int,
+        height: Int,
+        insets: Insets,
+        controlsBetweenScreens: Boolean,
+        isLeftHanded: Boolean,
+        floatingStick: FloatingStickConfiguration,
+    ): ScreenLayout {
         val spacing = dpToPixels(SPACING_DP)
         val top = insets.top
         val bottom = height - insets.bottom - dpToPixels(BOTTOM_MARGIN_DP)
@@ -52,16 +60,26 @@ class OneHandedLayoutBuilder(private val dpToPixels: (Float) -> Int) {
             buildList {
                 add(PositionedLayoutComponent(Rect(screenLeft, top, screenWidth, screenHeight), LayoutComponent.TOP_SCREEN))
                 add(PositionedLayoutComponent(Rect(screenLeft, bottomScreenTop, screenWidth, screenHeight), LayoutComponent.BOTTOM_SCREEN))
-                addAll(
-                    buildControls(
-                        left = insets.left + dpToPixels(SIDE_MARGIN_DP),
-                        top = controlsTop,
-                        right = width - insets.right - dpToPixels(SIDE_MARGIN_DP),
-                        bottom = controlsBottom,
-                        floatingStick = floatingStick,
-                    )
-                )
+
+                val controlsLeft = insets.left + dpToPixels(SIDE_MARGIN_DP)
+                val controlsRight = width - insets.right - dpToPixels(SIDE_MARGIN_DP)
+                val controls = buildControls(controlsLeft, controlsTop, controlsRight, controlsBottom, floatingStick)
+                addAll(if (isLeftHanded) controls.map { mirror(it, controlsLeft, controlsRight) } else controls)
             }
+        )
+    }
+
+    private fun mirror(component: PositionedLayoutComponent, left: Int, right: Int): PositionedLayoutComponent {
+        return component.copy(
+            rect = component.rect.copy(x = left + right - component.rect.right),
+            // These pairs keep the same order as in the console
+            component = when (component.component) {
+                LayoutComponent.BUTTON_L -> LayoutComponent.BUTTON_R
+                LayoutComponent.BUTTON_R -> LayoutComponent.BUTTON_L
+                LayoutComponent.BUTTON_START -> LayoutComponent.BUTTON_SELECT
+                LayoutComponent.BUTTON_SELECT -> LayoutComponent.BUTTON_START
+                else -> component.component
+            },
         )
     }
 
