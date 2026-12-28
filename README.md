@@ -7,6 +7,31 @@ A mobile-first fork of [melonDS](https://melonds.kuribo64.net/) designed for one
 > [!NOTE]
 > ThumbDS is in early development. Keep a backup of your save files.
 
+<table>
+  <tr>
+    <td><img src=".github/images/layout-default.png" alt="Default layout: both screens at the top, and the floating stick and a column of buttons on the right below them" width="240"></td>
+    <td><img src=".github/images/layout-comfort.png" alt="Comfort layout: the floating stick and a column of buttons on the right between the two screens" width="240"></td>
+    <td><img src=".github/images/layout-default-left-handed.png" alt="Left-handed Default layout: both screens at the top, and the floating stick and a column of buttons on the left below them" width="240"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Default</b></td>
+    <td align="center"><b>Comfort</b></td>
+    <td align="center"><b>Default (left-handed)</b></td>
+  </tr>
+</table>
+
+*Comfort* also has a left-handed version.
+
+## Installing
+You need a 64-bit device with Android 7.0 or newer.
+
+1.  Sign in to GitHub, which is required to download builds, and open the [latest successful builds](https://github.com/gpressutto5/thumbDS-android/actions/workflows/build.yaml?query=branch%3Amaster+is%3Asuccess).
+2.  Open the first one in the list and download **ThumbDS** from the *Artifacts* section at the bottom.
+3.  Unzip the file and open the APK on your phone. If Android asks, allow your browser or file manager to install apps.
+4.  Open ThumbDS, tap **Set ROM directory** and select the folder where you keep your games.
+
+To update, install a newer build over the current one. Your saves, layouts and settings are kept. ThumbDS doesn't update itself.
+
 ## What ThumbDS adds to melonDS
 
 ### Playing with one hand
